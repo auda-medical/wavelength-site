@@ -17,14 +17,14 @@
     "privacy": "Informativa sulla privacy",
     "appTerms": "Condizioni dell'app",
     "company": "© {year} Auda Medical Ltd, registrata in Inghilterra e Galles con il n. 08487817. Wavelength è un nome commerciale di Auda Medical Ltd.",
-    "independence": "Wavelength è un ente di formazione indipendente. Non è gestito né approvato da NHS, RCEM, FAMUS, EUSEM, ACEM, CPoCUS o ACEP.",
+    "independence": "Wavelength è un ente di formazione indipendente. Non è gestito né approvato da NHS, RCEM, FAMUS, FUSIC, Intensive Care Society, EUSEM, ACEM, CPoCUS o ACEP.",
     "suggest": "Questa pagina è disponibile in {language}.",
     "suggestGo": "Visualizza in {language}",
     "dismiss": "Chiudi"
   },
   "home": {
     "seoTitle": "Formazione in ecografia point-of-care e un'app logbook gratuita",
-    "description": "Wavelength: un'app logbook gratuita per l'ecografia point-of-care, per medici di tutto il mondo, con i percorsi RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS e ACEP, convalida ed evidenze verificate.",
+    "description": "Wavelength: un'app logbook gratuita per l'ecografia point-of-care, per medici di tutto il mondo, con i percorsi RCEM, FAMUS, EUSEM, ACEM, CPoCUS e ACEP, convalida ed evidenze verificate.",
     "eyebrow": "Formazione in ecografia point-of-care",
     "title": "Sintonizzati. <em>Vedi chiaro.</em>",
     "lede": "Un'app logbook di ecografia gratuita per medici ovunque si trovino, oltre a Pearls, e-learning e corsi pratici guidati da un consultant di medicina d'emergenza che esegue ecografie dal 2008 e le insegna dal 2010.",
@@ -77,7 +77,7 @@
   },
   "app": {
     "seoTitle": "App logbook di ecografia gratuita",
-    "description": "Un logbook gratuito per l'ecografia point-of-care. Registra esami e clip, segui gli obiettivi RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS e ACEP, ottieni convalide e valutazioni ed esporta PDF pronti per il portfolio con riepiloghi verificati tramite QR.",
+    "description": "Un logbook gratuito per l'ecografia point-of-care. Registra esami e clip, segui gli obiettivi RCEM, FAMUS, EUSEM, ACEM, CPoCUS e ACEP, ottieni convalide e valutazioni ed esporta PDF pronti per il portfolio con riepiloghi verificati tramite QR.",
     "eyebrow": "L'app Wavelength",
     "title": "Il tuo logbook. <em>In tasca.</em>",
     "lede": "Registra un esame in pochi secondi da una foto che scatti o da un'immagine che carichi. Il tuo supervisore lo convalida sul momento o da un link sicuro, e chi controlla il tuo portfolio ne conferma l'autenticità scansionando un codice QR. Gratuita, e le tue foto non lasciano mai il telefono.",

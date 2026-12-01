@@ -17,14 +17,14 @@
     "privacy": "隐私声明",
     "appTerms": "应用条款",
     "company": "© {year} Auda Medical Ltd，在英格兰和威尔士注册，公司编号 08487817。Wavelength 是 Auda Medical Ltd 的商号。",
-    "independence": "Wavelength 是独立的教育机构，并非由 NHS、RCEM、FAMUS、EUSEM、ACEM、CPoCUS 或 ACEP 运营或认可。",
+    "independence": "Wavelength 是独立的教育机构，并非由 NHS、RCEM、FAMUS、FUSIC、Intensive Care Society、EUSEM、ACEM、CPoCUS 或 ACEP 运营或认可。",
     "suggest": "本页面提供{language}版本。",
     "suggestGo": "查看{language}版本",
     "dismiss": "关闭"
   },
   "home": {
     "seoTitle": "床旁超声教育与免费日志应用",
-    "description": "Wavelength：面向全球临床医生的免费床旁超声日志应用，支持 RCEM、FAMUS、FUSIC、EUSEM、ACEM、CPoCUS 和 ACEP 培训路径、签核及经验证的证据。",
+    "description": "Wavelength：面向全球临床医生的免费床旁超声日志应用，支持 RCEM、FAMUS、EUSEM、ACEM、CPoCUS 和 ACEP 培训路径、签核及经验证的证据。",
     "eyebrow": "床旁超声教育",
     "title": "调准频率。<em>看得更清。</em>",
     "lede": "一款供各地临床医生使用的免费超声日志应用，另有 Pearls、在线学习和实操课程，由一位自 2008 年起从事超声扫查、自 2010 年起教授超声的急诊医学顾问医师主导。",
@@ -77,7 +77,7 @@
   },
   "app": {
     "seoTitle": "免费超声日志应用",
-    "description": "免费的床旁超声日志。记录扫查和动态片段，跟踪 RCEM、FAMUS、FUSIC、EUSEM、ACEM、CPoCUS 和 ACEP 目标，完成签核和评估，并导出可直接用于档案、附带 QR 码验证摘要的 PDF。",
+    "description": "免费的床旁超声日志。记录扫查和动态片段，跟踪 RCEM、FAMUS、EUSEM、ACEM、CPoCUS 和 ACEP 目标，完成签核和评估，并导出可直接用于档案、附带 QR 码验证摘要的 PDF。",
     "eyebrow": "Wavelength 应用",
     "title": "您的日志，<em>随身携带。</em>",
     "lede": "用您拍摄的照片或上传的图像，几秒钟即可记录一次扫查。督导老师可当场签核，也可通过安全链接签核，任何审核您档案的人扫描 QR 码即可确认其真实性。免费，照片永不离开您的手机。",

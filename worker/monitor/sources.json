@@ -7,7 +7,7 @@
    "draft": false,
    "reviewed": null,
    "updated": "2026-11-14",
-   "contentVersion": "dadcbc658da97924",
+   "contentVersion": "55de447794c2976d",
    "sources": [
     "g:5385918cc2ee",
     "g:50f2134f87a3",
@@ -46,14 +46,13 @@
    "draft": false,
    "reviewed": "2026-10-04",
    "updated": "2026-11-12",
-   "contentVersion": "5c5a003e8483afb6",
+   "contentVersion": "fce5ba0a449229f4",
    "sources": [
     "g:5385918cc2ee",
     "g:50f2134f87a3",
     "g:1f6c6ba62deb",
     "g:5e2f7962ecbf",
-    "g:13e3c9be560e",
-    "g:849a75d32cfd",
+    "g:f92d726b14bb",
     "g:72e381cfe3d4",
     "g:c8bcea201e1c"
    ]
@@ -82,27 +81,21 @@
   },
   {
    "slug": "fusic-accreditation",
-   "title": "FUSIC accreditation, step by step",
+   "title": "FUSIC: where to find the official information",
    "href": "/guides/fusic-accreditation/",
    "draft": false,
-   "reviewed": "2026-10-04",
-   "updated": "2026-10-11",
-   "contentVersion": "652fe4a936ff663a",
+   "reviewed": "2026-12-01",
+   "updated": "2026-12-01",
+   "contentVersion": "7511fc42659281b9",
    "sources": [
     "g:f92d726b14bb",
     "g:72e381cfe3d4",
     "g:079f8141dc6d",
-    "g:13e3c9be560e",
     "g:8220a0127972",
-    "g:849a75d32cfd",
     "g:ab8584cfc6c2",
-    "g:14f5f5f118b2",
     "g:42fd76ca3edd",
-    "g:e6590b96d94b",
     "g:0cca24cd3c80",
-    "g:557d1c20f74e",
     "g:7398ea6be41a",
-    "g:636829925b46",
     "g:bca82e006163"
    ]
   }
@@ -186,39 +179,6 @@
    "body": "ICS",
    "name": "FUSIC Vascular",
    "url": "https://ics.ac.uk/product/fusic-vascular.html",
-   "mode": "auto",
-   "adapter": "page",
-   "guides": [
-    "fusic-accreditation"
-   ],
-   "pathways": [
-    "fusic"
-   ],
-   "why": null
-  },
-  {
-   "id": "g:13e3c9be560e",
-   "kind": "guidance",
-   "body": "ICS",
-   "name": "FUSIC Heart training pack (Intensive Care Society)",
-   "url": "https://ics.ac.uk/asset/68C9E1E9%2DF1D6%2D4E9B%2DB63971AC2DB41DD1/",
-   "mode": "auto",
-   "adapter": "page",
-   "guides": [
-    "ultrasound-logbook",
-    "fusic-accreditation"
-   ],
-   "pathways": [
-    "fusic"
-   ],
-   "why": null
-  },
-  {
-   "id": "g:14f5f5f118b2",
-   "kind": "guidance",
-   "body": "ICS",
-   "name": "FUSIC Abdomen: training pack (2025, v11)",
-   "url": "https://ics.ac.uk/asset/D7A8D6ED%2DE473%2D4C61%2DB3A396E3BD15A07B/",
    "mode": "auto",
    "adapter": "page",
    "guides": [
@@ -347,22 +307,6 @@
    "why": null
   },
   {
-   "id": "g:557d1c20f74e",
-   "kind": "guidance",
-   "body": "ICS",
-   "name": "FUSIC Vascular: training pack (2026, v1)",
-   "url": "https://ics.ac.uk/asset/57FBDE91%2D95B6%2D44C9%2D89FBE7BA577CD952/",
-   "mode": "auto",
-   "adapter": "page",
-   "guides": [
-    "fusic-accreditation"
-   ],
-   "pathways": [
-    "fusic"
-   ],
-   "why": null
-  },
-  {
    "id": "g:577b357cc1b8",
    "kind": "guidance",
    "body": "SAM",
@@ -395,22 +339,6 @@
     "famus"
    ],
    "why": null
-  },
-  {
-   "id": "g:636829925b46",
-   "kind": "guidance",
-   "body": "ICS",
-   "name": "FUSIC HD: HD summative assessment, November 2026",
-   "url": "https://ics.ac.uk/events/calendar/fusic-hd-summative-assessment-november-2026.html",
-   "mode": "auto",
-   "adapter": "page",
-   "guides": [
-    "fusic-accreditation"
-   ],
-   "pathways": [
-    "fusic"
-   ],
-   "why": "Event pages expire; an unavailable result is expected after the event."
   },
   {
    "id": "g:72e381cfe3d4",
@@ -454,23 +382,6 @@
    "mode": "auto",
    "adapter": "page",
    "guides": [
-    "fusic-accreditation"
-   ],
-   "pathways": [
-    "fusic"
-   ],
-   "why": null
-  },
-  {
-   "id": "g:849a75d32cfd",
-   "kind": "guidance",
-   "body": "ICS",
-   "name": "FUSIC Lung training pack (Intensive Care Society)",
-   "url": "https://ics.ac.uk/asset/DFBC4B66%2D9292%2D42C6%2DA9D21CB8B658A556/",
-   "mode": "auto",
-   "adapter": "page",
-   "guides": [
-    "ultrasound-logbook",
     "fusic-accreditation"
    ],
    "pathways": [
@@ -699,22 +610,6 @@
    "why": null
   },
   {
-   "id": "g:e6590b96d94b",
-   "kind": "guidance",
-   "body": "ICS",
-   "name": "FUSIC DVT: training pack (2026, v1)",
-   "url": "https://ics.ac.uk/asset/BEAA5DF0%2DFD47%2D4E83%2D9ED28E72533D2EB6/",
-   "mode": "auto",
-   "adapter": "page",
-   "guides": [
-    "fusic-accreditation"
-   ],
-   "pathways": [
-    "fusic"
-   ],
-   "why": null
-  },
-  {
    "id": "g:eacvi-certified",
    "kind": "guidance",
    "body": "ESC",
@@ -779,6 +674,7 @@
    "adapter": "page",
    "guides": [
     "pocus-accreditation",
+    "ultrasound-logbook",
     "fusic-accreditation"
    ],
    "pathways": [
@@ -947,5 +843,5 @@
    "why": "Tracked for clinical review (11 October 2026 inventory), not cited by the guide: a change here is reported to the reviewer, never shown on the guide. Linked from the RCEM ultrasound education and training page with the two scales the guide cites."
   }
  ],
- "version": "81ebcd82b207c4a8"
+ "version": "501f46e3e12ca619"
 }

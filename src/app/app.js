@@ -5798,7 +5798,7 @@
   // ---------- Me ----------
   function recommendApp() {
     var url = 'https://thewavelength.co.uk/app/get/?utm_source=app&utm_medium=recommend';
-    var text = T('I use Wavelength, a free ultrasound logbook with supervisor sign-off. It tracks RCEM, FAMUS and FUSIC targets: {url}', { url: url });
+    var text = T('I use Wavelength, a free ultrasound logbook with supervisor sign-off. It tracks RCEM, FAMUS and other pathway targets: {url}', { url: url });
     var shareIt = NAT.on && NAT.plugin('Share') ? NAT.plugin('Share').share({ title: T('Wavelength ultrasound logbook'), text: text }) : navigator.share ? navigator.share({ title: T('Wavelength ultrasound logbook'), text: text }) : null;
     if (shareIt) shareIt.catch(function () { /* cancelled */ }); else copy(text, T('Message copied.'));
   }

@@ -18,14 +18,14 @@
     "privacy": "Privacy notice",
     "appTerms": "App terms",
     "company": "© {year} Auda Medical Ltd, registered in England and Wales no. 08487817. Wavelength is a trading name of Auda Medical Ltd.",
-    "independence": "Wavelength is an independent education provider. It is not run or endorsed by the NHS, RCEM, FAMUS, EUSEM, ACEM, CPoCUS or ACEP.",
+    "independence": "Wavelength is an independent education provider. It is not run or endorsed by the NHS, RCEM, FAMUS, FUSIC, the Intensive Care Society, EUSEM, ACEM, CPoCUS or ACEP.",
     "suggest": "This page is available in {language}.",
     "suggestGo": "View in {language}",
     "dismiss": "Dismiss"
   },
   "home": {
     "seoTitle": "Point-of-care ultrasound education and a free logbook app",
-    "description": "Wavelength: a free point-of-care ultrasound logbook app for clinicians worldwide, with RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS and ACEP pathways, sign-off and verified evidence.",
+    "description": "Wavelength: a free point-of-care ultrasound logbook app for clinicians worldwide, with RCEM, FAMUS, EUSEM, ACEM, CPoCUS and ACEP pathways, sign-off and verified evidence.",
     "eyebrow": "Point-of-care ultrasound education",
     "title": "Tune in. <em>Gain clarity.</em>",
     "lede": "A free ultrasound logbook app for clinicians anywhere, plus Pearls, e-learning and hands-on courses led by an emergency medicine consultant who has scanned since 2008 and taught ultrasound since 2010.",
@@ -78,7 +78,7 @@
   },
   "app": {
     "seoTitle": "Free ultrasound logbook app",
-    "description": "A free point-of-care ultrasound logbook. Log scans and clips, track RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS and ACEP targets, get signed off and assessed, and export portfolio-ready PDFs with QR-verified summaries.",
+    "description": "A free point-of-care ultrasound logbook. Log scans and clips, track RCEM, FAMUS, EUSEM, ACEM, CPoCUS and ACEP targets, get signed off and assessed, and export portfolio-ready PDFs with QR-verified summaries.",
     "eyebrow": "The Wavelength app",
     "title": "Your logbook. <em>In your pocket.</em>",
     "lede": "Log a scan in seconds from a photo you take or an image you upload. Your supervisor signs it off on the spot or from a secure link, and anyone checking your portfolio confirms it is genuine by scanning a QR code. Free, and your photos never leave your phone.",

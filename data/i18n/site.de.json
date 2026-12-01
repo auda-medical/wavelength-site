@@ -17,14 +17,14 @@
     "privacy": "Datenschutzhinweis",
     "appTerms": "App-Bedingungen",
     "company": "© {year} Auda Medical Ltd, eingetragen in England und Wales unter Nr. 08487817. Wavelength ist ein Handelsname der Auda Medical Ltd.",
-    "independence": "Wavelength ist ein unabhängiger Bildungsanbieter. Es wird nicht vom NHS, RCEM, FAMUS, EUSEM, ACEM, CPoCUS oder ACEP betrieben oder empfohlen.",
+    "independence": "Wavelength ist ein unabhängiger Bildungsanbieter. Es wird nicht vom NHS, RCEM, FAMUS, FUSIC, der Intensive Care Society, EUSEM, ACEM, CPoCUS oder ACEP betrieben oder empfohlen.",
     "suggest": "Diese Seite ist auf {language} verfügbar.",
     "suggestGo": "Auf {language} ansehen",
     "dismiss": "Schließen"
   },
   "home": {
     "seoTitle": "Point-of-Care-Ultraschall-Ausbildung und eine kostenlose Logbuch-App",
-    "description": "Wavelength: eine kostenlose Point-of-Care-Ultraschall-Logbuch-App für Ärztinnen und Ärzte weltweit, mit den Pfaden RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS und ACEP, Bestätigung und verifizierten Nachweisen.",
+    "description": "Wavelength: eine kostenlose Point-of-Care-Ultraschall-Logbuch-App für Ärztinnen und Ärzte weltweit, mit den Pfaden RCEM, FAMUS, EUSEM, ACEM, CPoCUS und ACEP, Bestätigung und verifizierten Nachweisen.",
     "eyebrow": "Point-of-Care-Ultraschall-Ausbildung",
     "title": "Fein einstellen. <em>Klar sehen.</em>",
     "lede": "Eine kostenlose Ultraschall-Logbuch-App für Ärztinnen und Ärzte überall, dazu Pearls, E-Learning und praktische Kurse unter der Leitung eines Consultants für Notfallmedizin, der seit 2008 schallt und seit 2010 Ultraschall unterrichtet.",
@@ -77,7 +77,7 @@
   },
   "app": {
     "seoTitle": "Kostenlose Ultraschall-Logbuch-App",
-    "description": "Ein kostenloses Point-of-Care-Ultraschall-Logbuch. Erfassen Sie Untersuchungen und Clips, verfolgen Sie Ziele nach RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS und ACEP, lassen Sie sich bestätigen und prüfen, und exportieren Sie portfoliotaugliche PDFs mit per QR verifizierten Zusammenfassungen.",
+    "description": "Ein kostenloses Point-of-Care-Ultraschall-Logbuch. Erfassen Sie Untersuchungen und Clips, verfolgen Sie Ziele nach RCEM, FAMUS, EUSEM, ACEM, CPoCUS und ACEP, lassen Sie sich bestätigen und prüfen, und exportieren Sie portfoliotaugliche PDFs mit per QR verifizierten Zusammenfassungen.",
     "eyebrow": "Die Wavelength-App",
     "title": "Ihr Logbuch. <em>In der Tasche.</em>",
     "lede": "Erfassen Sie eine Untersuchung in Sekunden aus einem Foto, das Sie aufnehmen, oder einem Bild, das Sie hochladen. Ihr Supervisor bestätigt sie direkt vor Ort oder über einen sicheren Link, und wer Ihr Portfolio prüft, bestätigt die Echtheit durch Scannen eines QR-Codes. Kostenlos, und Ihre Fotos verlassen nie Ihr Telefon.",

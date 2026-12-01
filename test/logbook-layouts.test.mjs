@@ -27,9 +27,9 @@ const ctx = (o = {}) => ({
 });
 const sheet = (out, name) => out.sheets.find((s) => s.name === name);
 
-test('RCEM, FAMUS, FUSIC and RCoA/RA-UK each have a layout naming its sources, with known columns only', () => {
+test('RCEM, FAMUS and RCoA/RA-UK each have a layout naming its sources, with known columns only', () => {
   const known = new Set(['n', 'ref', 'date', 'type', 'module', 'setting', 'age', 'sex', 'indication', 'findings', 'overall', 'quality', 'interpretation', 'outcome', 'impact', 'supervision', 'counts', 'supervisor', 'signoff', 'signedBy', 'signedOn', 'signoffCode', 'rating', 'volunteer', 'reflection', 'images', 'blank', 'block', 'planA']);
-  for (const id of ['rcem', 'famus', 'fusic', 'rcoa']) {
+  for (const id of ['rcem', 'famus', 'rcoa']) {
     const d = DEST[id];
     assert.ok(d.layout && d.body && d.steps.length, id);
     assert.ok(d.layout.source && d.layout.source.length > 60, `${id} names the documents its columns follow`);
@@ -39,28 +39,8 @@ test('RCEM, FAMUS, FUSIC and RCoA/RA-UK each have a layout naming its sources, w
   }
 });
 
-test('the FUSIC layout: one sheet per module, the body\'s supervision words, volunteer and views columns', () => {
-  const out = F.build(DEST.fusic, 'fusic', entries, ctx());
-  assert.deepEqual(out.sheets.map((s) => s.name), ['Summary', 'Heart', 'Lung', 'Other scans', 'About']);
-  const heart = sheet(out, 'Heart');
-  const col = (h) => heart.rows[0].indexOf(h);
-  assert.equal(heart.rows.length, 3, 'header and two heart scans');
-  assert.equal(heart.rows[1][col('Training reference')], 'HEAR-001');
-  assert.equal(heart.rows[1][col('Views obtained')], 'PLAX, PSAX, A4C');
-  assert.equal(heart.rows[1][col('Supervision')], 'Directly supervised');
-  assert.equal(heart.rows[2][col('Supervision')], 'Unsupervised, reviewed');
-  assert.equal(heart.rows[2][col('Healthy volunteer')], 'Yes');
-  assert.equal(heart.rows[1][col('Sign-off code')], 'SO-ABCD-1234');
-  const lung = sheet(out, 'Lung');
-  assert.equal(lung.rows[1][lung.rows[0].indexOf('Counts towards FUSIC')], 'No', 'an unreviewed scan does not count');
-  const sum = sheet(out, 'Summary');
-  assert.equal(sum.rows[0][4], 'Directly supervised');
-  assert.ok(sum.rows.some((r) => r[0] === 'Heart' && r[1] === 2));
-  assert.match(out.name, /^Wavelength-FUSIC-logbook-2026-11-13\.xlsx$/);
-});
-
 test('every layout file says it is not an official form and claims no endorsement', () => {
-  for (const id of ['rcem', 'famus', 'fusic']) {
+  for (const id of ['rcem', 'famus']) {
     const out = F.build(DEST[id], DEST[id].pathway, entries, ctx());
     const about = sheet(out, 'About').rows.map((r) => r.join(' ')).join('\n');
     assert.match(about, /not an official/, id);
@@ -81,8 +61,10 @@ test('FAMUS uses supervised and mentored; RCEM counts independent scans and keep
 });
 
 test('reflections can be left out; sheet names stay within Excel\'s rules', () => {
-  const out = F.build(DEST.fusic, 'fusic', entries, ctx({ reflections: false }));
-  assert.ok(!sheet(out, 'Heart').rows[0].includes('Reflection'));
+  // FAMUS since 1 Dec 2026 (no FUSIC layout any more): the module sheet has no reflection column when they are left out.
+  const out = F.build(DEST.famus, 'famus', entries, ctx({ reflections: false }));
+  const th = out.sheets.find((s) => /Thoracic/.test(s.name));
+  assert.ok(th && !th.rows[0].includes('Reflection'));
   for (const s of out.sheets) assert.ok(s.name.length <= 31 && !/[[\]:*?/\\]/.test(s.name), s.name);
 });
 
@@ -99,17 +81,6 @@ test('the app offers the layout only where a destination has one, and loads form
 });
 
 // Version 2, checked against road-to-number-one report 01 (13 Nov 2026).
-test('FUSIC starts with its training logbook table: study number, date, diagnosis, summary of main findings, mentor signature', () => {
-  assert.deepEqual(DEST.fusic.layout.columns.slice(0, 5).map((c) => c[0]), ['Study number', 'Date', 'Diagnosis', 'Summary of main findings', 'Mentor or trainer signature']);
-  const out = F.build(DEST.fusic, 'fusic', entries, ctx());
-  const about = sheet(out, 'About').rows.map((r) => r.join(' ')).join('\n');
-  assert.match(about, /Only the Summary Training Record \(STR\) is submitted/);
-  assert.match(about, /12 months from first scan to last, inside the 24-month/);
-  const sum = sheet(out, 'Summary');
-  assert.deepEqual(sum.rows[0].slice(8, 10), ['First scan', 'Last scan']);
-  assert.ok(sum.rows.some((r) => r[0] === 'Heart' && r[8] === '2026-11-01' && r[9] === '2026-11-03'));
-});
-
 test('FAMUS uses anonymised labels such as DVT1, and says only a registered Supervisor signs the ACT', () => {
   const dvt = [scan({ type: 'dvt', supervision: 'direct' }), scan({ type: 'dvt', date: '2026-11-02', supervision: 'mentored' })];
   const out = F.build(DEST.famus, 'famus', dvt, ctx());

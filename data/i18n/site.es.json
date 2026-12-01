@@ -17,14 +17,14 @@
     "privacy": "Aviso de privacidad",
     "appTerms": "Condiciones de la app",
     "company": "© {year} Auda Medical Ltd, registrada en Inglaterra y Gales con el n.º 08487817. Wavelength es un nombre comercial de Auda Medical Ltd.",
-    "independence": "Wavelength es un proveedor de formación independiente. No está gestionado ni respaldado por el NHS, RCEM, FAMUS, EUSEM, ACEM, CPoCUS ni ACEP.",
+    "independence": "Wavelength es un proveedor de formación independiente. No está gestionado ni respaldado por el NHS, RCEM, FAMUS, FUSIC, la Intensive Care Society, EUSEM, ACEM, CPoCUS ni ACEP.",
     "suggest": "Esta página está disponible en {language}.",
     "suggestGo": "Ver en {language}",
     "dismiss": "Cerrar"
   },
   "home": {
     "seoTitle": "Formación en ecografía a pie de cama y una app de cuaderno gratuita",
-    "description": "Wavelength: una app gratuita de cuaderno de ecografía a pie de cama para clínicos de todo el mundo, con los itinerarios RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS y ACEP, validación y evidencia verificada.",
+    "description": "Wavelength: una app gratuita de cuaderno de ecografía a pie de cama para clínicos de todo el mundo, con los itinerarios RCEM, FAMUS, EUSEM, ACEM, CPoCUS y ACEP, validación y evidencia verificada.",
     "eyebrow": "Formación en ecografía a pie de cama",
     "title": "Sintonice. <em>Gane claridad.</em>",
     "lede": "Una app gratuita de cuaderno de ecografía para clínicos de cualquier lugar, además de Pearls, e-learning y cursos prácticos dirigidos por un consultor de medicina de urgencias que hace ecografías desde 2008 y las enseña desde 2010.",
@@ -77,7 +77,7 @@
   },
   "app": {
     "seoTitle": "App gratuita de cuaderno de ecografía",
-    "description": "Un cuaderno gratuito de ecografía a pie de cama. Registre exploraciones y clips, siga los objetivos RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS y ACEP, obtenga validaciones y evaluaciones, y exporte PDF listos para su portafolio con resúmenes verificados por QR.",
+    "description": "Un cuaderno gratuito de ecografía a pie de cama. Registre exploraciones y clips, siga los objetivos RCEM, FAMUS, EUSEM, ACEM, CPoCUS y ACEP, obtenga validaciones y evaluaciones, y exporte PDF listos para su portafolio con resúmenes verificados por QR.",
     "eyebrow": "La app Wavelength",
     "title": "Su cuaderno. <em>En el bolsillo.</em>",
     "lede": "Registre una exploración en segundos a partir de una foto que haga o de una imagen que suba. Su supervisor la valida en el momento o desde un enlace seguro, y quien revise su portafolio confirma que es auténtica escaneando un código QR. Gratis, y sus fotos nunca salen de su teléfono.",

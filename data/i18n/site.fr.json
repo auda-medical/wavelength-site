@@ -17,14 +17,14 @@
     "privacy": "Politique de confidentialité",
     "appTerms": "Conditions de l'application",
     "company": "© {year} Auda Medical Ltd, société immatriculée en Angleterre et au pays de Galles sous le n° 08487817. Wavelength est un nom commercial d'Auda Medical Ltd.",
-    "independence": "Wavelength est un organisme de formation indépendant. Il n'est ni géré ni approuvé par le NHS, RCEM, FAMUS, EUSEM, ACEM, CPoCUS ou ACEP.",
+    "independence": "Wavelength est un organisme de formation indépendant. Il n'est ni géré ni approuvé par le NHS, RCEM, FAMUS, FUSIC, l'Intensive Care Society, EUSEM, ACEM, CPoCUS ou ACEP.",
     "suggest": "Cette page est disponible en {language}.",
     "suggestGo": "Afficher en {language}",
     "dismiss": "Fermer"
   },
   "home": {
     "seoTitle": "Formation à l'échographie au point de soins et application de carnet gratuite",
-    "description": "Wavelength : une application gratuite de carnet d'échographie au point de soins pour les cliniciens du monde entier, avec les parcours RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS et ACEP, la validation et des preuves vérifiées.",
+    "description": "Wavelength : une application gratuite de carnet d'échographie au point de soins pour les cliniciens du monde entier, avec les parcours RCEM, FAMUS, EUSEM, ACEM, CPoCUS et ACEP, la validation et des preuves vérifiées.",
     "eyebrow": "Formation à l'échographie au point de soins",
     "title": "Réglez l'image. <em>Gagnez en clarté.</em>",
     "lede": "Une application gratuite de carnet d'échographie pour les cliniciens du monde entier, ainsi que des Pearls, de l'e-learning et des cours pratiques dirigés par un médecin consultant en médecine d'urgence qui pratique l'échographie depuis 2008 et l'enseigne depuis 2010.",
@@ -77,7 +77,7 @@
   },
   "app": {
     "seoTitle": "Application gratuite de carnet d'échographie",
-    "description": "Un carnet gratuit d'échographie au point de soins. Enregistrez examens et clips, suivez les objectifs RCEM, FAMUS, FUSIC, EUSEM, ACEM, CPoCUS et ACEP, faites-vous valider et évaluer, et exportez des PDF prêts pour votre portfolio avec des résumés vérifiés par QR code.",
+    "description": "Un carnet gratuit d'échographie au point de soins. Enregistrez examens et clips, suivez les objectifs RCEM, FAMUS, EUSEM, ACEM, CPoCUS et ACEP, faites-vous valider et évaluer, et exportez des PDF prêts pour votre portfolio avec des résumés vérifiés par QR code.",
     "eyebrow": "L'application Wavelength",
     "title": "Votre carnet. <em>Dans votre poche.</em>",
     "lede": "Enregistrez un examen en quelques secondes à partir d'une photo que vous prenez ou d'une image que vous importez. Votre superviseur le valide sur place ou depuis un lien sécurisé, et toute personne qui consulte votre portfolio confirme son authenticité en scannant un QR code. Gratuit, et vos photos ne quittent jamais votre téléphone.",

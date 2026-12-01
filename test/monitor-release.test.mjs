@@ -43,10 +43,11 @@ test('the dead RCEM address is gone everywhere; each guide cites the right RCEM 
   assert.equal(g('rcem-ultrasound-sign-off').updated, '2026-10-11');
   assert.equal(g('ultrasound-logbook').reviewed, '2026-10-04');
   assert.equal(g('pocus-accreditation').reviewed, null, 'the hub still has no review date');
-  // The past FUSIC HD assessment day was replaced by the current one; the guide's HD requirements are unchanged.
-  assert.doesNotMatch(md('fusic-accreditation.md'), /summative-assessment-november-2025/);
-  assert.match(md('fusic-accreditation.md'), /fusic-hd-summative-assessment-november-2026\.html/);
-  assert.match(md('fusic-accreditation.md'), /\| Haemodynamics \(HD\) \| 50 \| 20 \|/);
+  // Since 1 Dec 2026 the FUSIC page only signposts (Intensive Care Society request): no assessment dates or HD
+  // numbers, the HD module page instead.
+  assert.doesNotMatch(md('fusic-accreditation.md'), /summative-assessment/);
+  assert.doesNotMatch(md('fusic-accreditation.md'), /\| Haemodynamics/);
+  assert.match(md('fusic-accreditation.md'), /https:\/\/ics\.ac\.uk\/product\/fusic-hd\.html/);
   // Tracked documents (the 2026 HD curriculum, FAMUS packs, RCEM scales) are monitored but never shown as citations.
   const hd = SOURCES.sources.find((s) => s.id === 'g:fusic-hd-updates');
   assert.deepEqual(hd.guides, ['fusic-accreditation']);

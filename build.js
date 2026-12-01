@@ -184,7 +184,7 @@ const NAV = [
   ...(posts.length || liveModules.length || liveGuides.length ? [{ href: '/learn/', label: 'Learn', match: ['/learn/', '/elearning/', '/guides/'], children: [
     ...(posts.length ? [{ href: '/learn/', label: 'Wavelength Pearls', short: 'Pearls', text: 'Free five-minute pearls, each with a short test.' }] : []),
     ...(liveModules.length ? [{ href: '/elearning/', label: 'Wavelength Academy', short: 'Academy', text: 'Free modules with a Wavelength certificate and CPD hours.' }] : []),
-    ...(liveGuides.length ? [{ href: '/guides/', label: 'Guides', short: 'Guides', text: 'Sign-off, accreditation and logbook guides for RCEM, FAMUS and FUSIC.' }] : []),
+    ...(liveGuides.length ? [{ href: '/guides/', label: 'Guides', short: 'Guides', text: 'Sign-off, accreditation and logbook guides for RCEM and FAMUS, with signposts for FUSIC.' }] : []),
     ...(liveGuides.some((g) => g.slug === 'pocus-accreditation') ? [{ href: '/guides/pocus-accreditation/', label: 'Accreditation pathways', short: 'Accreditation', text: 'Which POCUS pathway fits you: UK and international pathways compared.' }] : []),
   ] }] : []),
   { href: '/pocus-logbook/', label: 'App', match: ['/app/', '/pocus-logbook/', '/departments/'], children: [
@@ -317,7 +317,7 @@ ${body}
       <div><h2>Contact</h2><ul><li><a href="mailto:${site.enquiriesEmail}">${site.enquiriesEmail}</a></li><li><a href="mailto:${site.bookingsEmail}">${site.bookingsEmail}</a></li></ul>${socialIcons()}</div>
     </div>
     <div class="bottom">
-      <span>© <span data-year>${new Date().getFullYear()}</span> ${site.company}${site.companyNumber ? `, registered in England and Wales no. ${site.companyNumber}` : ''}. All rights reserved. Wavelength is a trading name of ${site.company}.${site.registeredOffice ? ` Registered office: ${esc(site.registeredOffice)}.` : ''} Wavelength is an independent education provider. It is not run or endorsed by the NHS, Dartford and Gravesham NHS Trust, RCEM, FAMUS or EUSEM.${site.icoNumber ? ` ICO registration ${esc(site.icoNumber)}.` : ''}</span>
+      <span>© <span data-year>${new Date().getFullYear()}</span> ${site.company}${site.companyNumber ? `, registered in England and Wales no. ${site.companyNumber}` : ''}. All rights reserved. Wavelength is a trading name of ${site.company}.${site.registeredOffice ? ` Registered office: ${esc(site.registeredOffice)}.` : ''} Wavelength is an independent education provider. It is not run or endorsed by the NHS, Dartford and Gravesham NHS Trust, RCEM, FAMUS, FUSIC, the Intensive Care Society or EUSEM.${site.icoNumber ? ` ICO registration ${esc(site.icoNumber)}.` : ''}</span>
       <span><a href="/privacy/">Privacy</a> · <a href="/website-terms/">Website terms</a> · <a href="/terms/">Booking terms</a> · <a href="/cancellation/">Cancellations</a>${ASSURANCE_APPROVED ? ' · <a href="/accessibility/">Accessibility</a> · <a href="/trust/">Trust and security</a>' : ''}</span>
     </div>
   </div>
@@ -715,7 +715,7 @@ pages['/'] = layout({
       ${film('teaser', 'home-film', 'The free logbook in 30 seconds. Captions on; sound when you press play.')}</div>
     <div class="reveal" data-d="2">
       <p class="lede" style="color:#D5DDE6">Scan when you work. Log when it suits you. Connect with your supervisors and see who is verified. Track your progress.</p>
-      <ul class="checklist" style="margin-top:20px;color:#D5DDE6">${['Log scans from a photo or an upload, online or offline', 'Send scans to your supervisor to review when they are free, or sign off in person', 'Track RCEM, FAMUS and FUSIC targets, or editable international frameworks', 'Export a QR-verified portfolio for your e-portfolio or appraisal'].map((x) => `<li>${tick}<span>${esc(x)}</span></li>`).join('')}</ul>
+      <ul class="checklist" style="margin-top:20px;color:#D5DDE6">${['Log scans from a photo or an upload, online or offline', 'Send scans to your supervisor to review when they are free, or sign off in person', 'Track RCEM and FAMUS targets, or editable international frameworks', 'Export a QR-verified portfolio for your e-portfolio or appraisal'].map((x) => `<li>${tick}<span>${esc(x)}</span></li>`).join('')}</ul>
       <div class="hero-ctas" style="margin-top:26px"><a class="btn btn-teal cta-caps" href="/app/get/" data-m="home-logbook-start">Start your free logbook ${arrow}</a><a class="btn btn-ghost light" href="/pocus-logbook/#watch" data-m="home-logbook-how">See how the app works</a></div>
       ${storeBadges('home-logbook', '')}
     </div>
@@ -730,7 +730,7 @@ pages['/'] = layout({
       ${posts.length ? `<a class="pillar reveal" data-d="1" href="/learn/" style="text-decoration:none;color:inherit"><div class="num">Pearls</div><h3>Five-minute techniques</h3><p>${posts.length} free Wavelength Pearls, one view or pitfall at a time, each with a short test.</p><span class="text-link">Read the Pearls</span></a>` : ''}
       ${liveModules.length ? `<a class="pillar reveal" data-d="2" href="/elearning/" style="text-decoration:none;color:inherit"><div class="num">Academy</div><h3>Certified e-learning</h3><p>Free modules with lessons, clinical cases, an assessment and a CPD certificate anyone can verify online.</p><span class="text-link">Start a module</span></a>` : ''}
     </div>
-    ${hasAccreditationHub() ? `<a class="bank-link reveal" href="/guides/pocus-accreditation/" style="background:var(--teal-ink)"><span><span class="eyebrow" style="color:var(--cream)">Free accreditation guides</span><strong>RCEM sign-off, FAMUS and FUSIC step by step, with international pathways compared.</strong></span>${arrow}</a>` : ''}
+    ${hasAccreditationHub() ? `<a class="bank-link reveal" href="/guides/pocus-accreditation/" style="background:var(--teal-ink)"><span><span class="eyebrow" style="color:var(--cream)">Free accreditation guides</span><strong>RCEM sign-off and FAMUS step by step, with international pathways compared.</strong></span>${arrow}</a>` : ''}
     ${liveModules.length ? `<div class="ac-verify reveal" style="margin-top:28px"><div><h3>Certificates you can prove</h3><p>Every Academy certificate shows your name, CPD hours and a unique code. Your educational supervisor, appraiser or employer checks it online in seconds.</p></div><a class="btn btn-ghost" href="/elearning/verify/">Verify a certificate ${arrow}</a></div>` : ''}
   </div>
 </section>
@@ -862,7 +862,7 @@ function directorBlock() {
   <div class="pillars">
     <div class="pillar reveal"><div class="num">RCEM</div><h3>Optional since 2021</h3><p>A course is one source of learning evidence for emergency medicine sign-off. The Wavelength core course is mapped to the RCEM curriculum.${guideHref('rcem') ? ` <a class="text-link" href="${guideHref('rcem')}">RCEM sign-off guide</a>` : ''}</p></div>
     <div class="pillar reveal" data-d="1"><div class="num">FAMUS</div><h3>Approved course recommended</h3><p>The Society for Acute Medicine strongly recommends a FAMUS-approved course, though it is not mandatory.${guideHref('famus') ? ` <a class="text-link" href="${guideHref('famus')}">FAMUS accreditation guide</a>` : ''}</p></div>
-    <div class="pillar reveal" data-d="2"><div class="num">FUSIC</div><h3>Online training or approved course</h3><p>The Intensive Care Society asks for one or the other. FEEL and BSE Level 1 courses count for FUSIC Heart.${guideHref('fusic') ? ` <a class="text-link" href="${guideHref('fusic')}">FUSIC accreditation guide</a>` : ''}</p></div>
+    <div class="pillar reveal" data-d="2"><div class="num">ICS</div><h3>Check before you book</h3><p>For FUSIC, the Intensive Care Society must approve a course before it counts towards accreditation. Check its FUSIC pages before you book any course.${guideHref('fusic') ? ` <a class="text-link" href="${guideHref('fusic')}">Where to find the FUSIC information</a>` : ''}</p></div>
   </div>
   <a class="bank-link reveal" href="/pocus-logbook/" style="margin-top:32px;background:var(--navy)"><span><span class="eyebrow" style="color:var(--teal-l)">After the course</span><strong>Log your supervised scans in the free Wavelength POCUS logbook, tailored to your accrediting body.</strong></span>${arrow}</a>
 </div></section>
@@ -946,7 +946,7 @@ ${c.curriculum && c.curriculum.length ? `<section class="section sand">
     <div class="post-grid">
       ${guideHref('rcem') ? `<a class="post-card reveal" href="${guideHref('rcem')}"><p class="eyebrow">Guide · RCEM</p><h3>The RCEM ultrasound sign-off pathway</h3><p>Modalities, indicative numbers, DOPS and the entrustment decision, with a ten-step action plan.</p><span class="meta">Free guide${glances.some((x) => x.guide === GUIDE_FOR.rcem) ? ` · <span class="text-link">One-page summary inside</span>` : ''}</span></a>` : ''}
       <a class="post-card reveal" data-d="1" href="/pocus-logbook/"><p class="eyebrow">Wavelength POCUS logbook</p><h3>Your portfolio, tailored to your accrediting body</h3><p>Log your supervised scans, get signed off on your phone, record DOPS and export a QR-verified summary for your e-portfolio.</p><span class="meta">Free app</span></a>
-      ${hasAccreditationHub() ? `<a class="post-card reveal" data-d="2" href="/guides/pocus-accreditation/"><p class="eyebrow">Guide · Accreditation</p><h3>POCUS accreditation, pathway by pathway</h3><p>Working in acute medicine or intensive care? Compare RCEM with FAMUS, FUSIC and international pathways.</p><span class="meta">Free guide</span></a>` : ''}
+      ${hasAccreditationHub() ? `<a class="post-card reveal" data-d="2" href="/guides/pocus-accreditation/"><p class="eyebrow">Guide · Accreditation</p><h3>POCUS accreditation, pathway by pathway</h3><p>Working in acute medicine or intensive care? Compare RCEM with FAMUS and international pathways, and find the official FUSIC information.</p><span class="meta">Free guide</span></a>` : ''}
     </div>
   </div>
 </section>
@@ -1166,7 +1166,7 @@ const DEPT_FAQS = [
   <div><p class="eyebrow reveal">Free for trainees</p><h2 class="statement reveal" data-d="1" style="margin-top:22px">Every trainee keeps <span>a free logbook.</span></h2></div>
   <ul class="checklist reveal" data-d="2">${[
     'Log scans on iPhone, Android or the web, with images kept on the phone',
-    'Progress against RCEM, FAMUS, FUSIC and other pathways, side by side',
+    'Progress against RCEM, FAMUS and other pathways, side by side',
     'Supervisor sign-off and structured assessments, with a checkable code on each sign-off',
     'Verified evidence summaries and exports as PDF, Excel or CSV for a portfolio or appraisal',
     'The logbook belongs to the trainee and moves with them between rotations and hospitals',
@@ -1433,7 +1433,7 @@ if (guides.length) {
     title: 'Ultrasound sign-off and accreditation guides',
     seoTitle: 'POCUS sign-off and accreditation guides',
     pathname: '/guides/',
-    description: 'Free POCUS accreditation guides: RCEM sign-off, FAMUS and FUSIC step by step, the UK pathways compared, one-page checklists and logbook advice.',
+    description: 'Free POCUS accreditation guides: RCEM sign-off and FAMUS step by step, the UK pathways compared, where to find FUSIC information, one-page checklists and logbook advice.',
     noindex: !liveGuides.length,
     jsonld: [breadcrumbLd(gCrumbs()), { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: liveGuides.map((g, i) => ({ '@type': 'ListItem', position: i + 1, url: url(`/guides/${g.slug}/`), name: g.title })) }],
     body: `${pageHero({ eyebrow: 'Guides', title: 'Get signed off.', lede: 'Step-by-step guides to the UK ultrasound pathways and the logbook behind them, checked against each body\'s current documents.', crumbs: gCrumbs().slice(0, -1).concat([{ label: 'Guides' }]) })}
@@ -1446,7 +1446,7 @@ ${subscribeBand('Pathway changes, <em>in your inbox.</em>')}`,
   const GUIDE_CTA = {
     rcem: ['Your RCEM evidence, organised', 'Choose RCEM in the free Wavelength logbook and it tracks the six modalities, your reflections and DOPS, then exports a PDF with a QR-verified summary for your e-portfolio.'],
     famus: ['Your FAMUS logbook, organised', 'Choose FAMUS in the free Wavelength logbook and it tracks each module\'s supervised scans, minimum training time and core pathology, then exports a PDF with a QR-verified summary.'],
-    fusic: ['Your FUSIC logbook, organised', 'Choose FUSIC in the free Wavelength logbook and it tracks totals, supervised scans, the 12-month window and the 10% cap on healthy volunteers, then exports a PDF with a QR-verified summary.'],
+    fusic: ['A personal record, alongside the official paperwork', 'You can keep a personal record of your scans in the free Wavelength logbook. It is not endorsed by FUSIC or the Intensive Care Society, and FUSIC does not accept its output for accreditation: use the official FUSIC paperwork and portal.'],
     all: ['Your portfolio, tailored to your accrediting body', 'For supported UK pathways, Wavelength arranges your scans, assessments and sign-offs around published portfolio requirements. International trackers provide editable starting frameworks that you can adapt to your local requirements. Export as PDF, Excel or CSV with a QR-verified summary.'],
   };
   const GUIDE_TOPICS = { rcem: ['heart', 'abdomen', 'lung'], famus: ['lung', 'abdomen', 'heart'], fusic: ['heart', 'lung', 'abdomen'] };
@@ -1954,10 +1954,10 @@ const APP_LD = {
     { q: 'What about my Academy certificates?', a: 'Log in with the same email and your Wavelength Academy certificates appear in the app, ready to share or verify.' },
   ];
   let html = layout({
-    title: 'Wavelength app | Free ultrasound logbook for RCEM, FAMUS, FUSIC, EUSEM, ACEM and more',
+    title: 'Wavelength app | Free ultrasound logbook for RCEM, FAMUS, EUSEM, ACEM and more',
     seoTitle: 'Download the Wavelength ultrasound logbook app',
     pathname: '/app/get/',
-    description: 'A free point-of-care ultrasound logbook. Log scans and clips, track RCEM, FAMUS and FUSIC or editable international frameworks, get signed off and assessed, and export portfolio-ready PDFs with QR-verified summaries. Photos stay on your phone.',
+    description: 'A free point-of-care ultrasound logbook. Log scans and clips, track RCEM, FAMUS or editable international frameworks, get signed off and assessed, and export portfolio-ready PDFs with QR-verified summaries. Photos stay on your phone.',
     jsonld: [breadcrumbLd([{ label: 'Home', href: '/' }, { label: 'App', href: '/app/get/' }]), faqLd(appFaqs), APP_LD],
     body: `<section class="hero on-dark">${mesh}<div class="wrap hero-inner app-hero">
   <div>
@@ -1993,7 +1993,7 @@ const APP_LD = {
 <section class="section"><div class="wrap">
   <div class="section-head"><p class="eyebrow reveal">Built by ultrasound supervisors</p><h2 class="reveal" data-d="1">Everything your logbook should have been.</h2></div>
   <div class="pillars app-pillars">
-    ${f('Targets', 'Every pathway, one scan', 'Choose RCEM, FAMUS, FUSIC or your own targets. A lung scan counts towards FAMUS thoracic and FUSIC lung at once, with pathology quotas, supervised counts and training windows tracked for you.')}
+    ${f('Targets', 'Every pathway, one scan', 'Choose RCEM, FAMUS, another pathway or your own targets. One scan can count towards several trackers at once, with pathology quotas, supervised counts and training windows tracked for you.')}
     ${f('Colour', 'See what is left', 'Red, amber, green. Each module shows exactly how many scans, supervised scans, reflections and pathologies you still need.')}
     ${f('Privacy', 'Photos stay on your phone', 'Take a photo or upload one, then crop, rotate and black out identifiers in the built-in editor. Hidden photo data is stripped when you save. Images you send for sign-off are encrypted, and only your supervisor can open them.')}
     ${f('Sign-off', 'Signed in seconds', 'Hand your phone to your supervisor to sign with a finger, or send a secure link. Each sign-off gets a code anyone can verify.')}
@@ -2052,8 +2052,8 @@ ${ctaBand('Tune in. <em>Log it.</em>', 'Free for every clinician who scans. Get 
     { q: 'What should a POCUS logbook record?', a: 'For each scan: a training reference (never a patient identifier), the date, the scan type and pathway module, the setting, the clinical question, the views obtained, image quality, findings, the supervision level, who supervised or reviewed it, formal imaging or outcome, and a reflection. RCEM accepts any logbook that captures its minimum dataset within data protection rules. FAMUS and FUSIC have their own report sheets and forms.' },
     { q: 'Which pathways and frameworks does it support?', a: `UK pathways: ${UK_PATHWAY_LIST}. International pathways and frameworks, as editable trackers: ${andList(PATHWAYS.filter((p) => intlOf(p) && p.id !== 'eusem2').map((p) => `${p.label} (${regionOf(p)})`))}. Plus a general logbook for any application with targets you set.` },
     { q: 'Can one scan count towards more than one pathway?', a: 'Wavelength can apply one scan to multiple selected pathway trackers when it meets their configured criteria. Acceptance remains subject to each organisation, supervisor or local credentialing process.' },
-    { q: 'Will RCEM, SAM or the Intensive Care Society accept it?', a: 'RCEM accepts any logbook platform that captures the minimum dataset and meets data protection rules, although its preferred platform is the RCEM e-portfolio. FAMUS and FUSIC have their own report sheets, reporting forms and final paperwork, which you still complete. Your supervisor and the accrediting body decide what they accept. Wavelength is independent of all of them.' },
-    { q: 'Does it replace my e-portfolio?', a: 'No. It organises your scans, sign-offs and assessments and builds a file for your portfolio. Choose the destination (the RCEM e-portfolio on risr/advance, the JRCPTB ePortfolio, FAMUS, FUSIC or appraisal) and the app shows the steps. It is not yet connected directly to any of these systems.' },
+    { q: 'Will RCEM, SAM or the Intensive Care Society accept it?', a: 'RCEM accepts any logbook platform that captures the minimum dataset and meets data protection rules, although its preferred platform is the RCEM e-portfolio. FAMUS has its own report sheets and final paperwork, which you still complete. FUSIC does not accept any electronic logbook, including Wavelength: record and submit your FUSIC training on the official FUSIC paperwork and portal. Your supervisor and the accrediting body decide what they accept. Wavelength is independent of all of them, and is not endorsed by FUSIC or the Intensive Care Society.' },
+    { q: 'Does it replace my e-portfolio?', a: 'No. It organises your scans, sign-offs and assessments and builds a file for your portfolio. Choose the destination (the RCEM e-portfolio on risr/advance, the JRCPTB ePortfolio, FAMUS or appraisal) and the app shows the steps. It is not yet connected directly to any of these systems.' },
     { q: 'What is a QR-verified summary?', a: 'When you export, Wavelength can compute your progress against each pathway from your synced logbook and store a snapshot with a code and QR code. Your supervisor, ARCP panel or accrediting body scans it and sees the same figures and sign-offs online. It shows counts and dates only, never findings or images, and you can withdraw it at any time.' },
     { q: 'Can I use it outside the UK?', a: 'Yes. It has editable international frameworks for the EUSEM curriculum in Europe, ACEM\'s recommended credentialing framework in Australia and New Zealand, CPoCUS in Canada and ACEP\'s guidelines in the United States. They are starting points, not checked against each organisation\'s current documents, so adapt them to your local requirements. Credentialing is decided by your health service or hospital.' },
   ];
@@ -2062,7 +2062,7 @@ ${ctaBand('Tune in. <em>Log it.</em>', 'Free for every clinician who scans. Get 
     title: 'POCUS logbook and ultrasound portfolio',
     seoTitle: 'POCUS logbook and ultrasound portfolio, free',
     pathname: href,
-    description: 'Free POCUS logbook and ultrasound portfolio app for RCEM, FAMUS and FUSIC, with editable international frameworks. Scans, sign-offs and assessments in one place.',
+    description: 'Free POCUS logbook and ultrasound portfolio app for RCEM and FAMUS, with editable international frameworks. Scans, sign-offs and assessments in one place.',
     jsonld: [
       breadcrumbLd([{ label: 'Home', href: '/' }, { label: 'POCUS logbook', href }]),
       { '@context': 'https://schema.org', '@type': 'WebPage', '@id': url(href), name: 'POCUS logbook and ultrasound portfolio', url: url(href), inLanguage: 'en-GB', lastReviewed: LOGBOOK_PAGE_REVIEWED, about: { '@id': url('/app/get/#app') }, isPartOf: { '@type': 'WebSite', name: site.name, url: url('/') } },
@@ -2113,7 +2113,7 @@ ${ctaBand('Tune in. <em>Log it.</em>', 'Free for every clinician who scans. Get 
   <ol class="ac-steps steps-3">${steps.map(([h, t], i) => `<li class="reveal" data-d="${i % 3}"><span class="ac-step-n">${i + 1}</span><h3>${esc(h)}</h3><p>${esc(t)}</p></li>`).join('')}</ol>
 </div></section>
 <section class="section" id="pathways"><div class="wrap">
-  <div class="section-head"><p class="eyebrow reveal">Pathways and frameworks it tracks</p><h2 class="reveal" data-d="1">Organised for your accrediting body.</h2><p class="reveal" data-d="2" style="color:var(--slate);margin-top:16px;max-width:680px">Wavelength can apply one scan to multiple selected pathway trackers when it meets their configured criteria. A lung scan, for example, can count towards both the FAMUS Thoracic and FUSIC Lung trackers. Acceptance remains subject to each organisation, supervisor or local credentialing process.</p></div>
+  <div class="section-head"><p class="eyebrow reveal">Pathways and frameworks it tracks</p><h2 class="reveal" data-d="1">Organised for your accrediting body.</h2><p class="reveal" data-d="2" style="color:var(--slate);margin-top:16px;max-width:680px">Wavelength can apply one scan to multiple selected pathway trackers when it meets their configured criteria. A lung scan, for example, can count towards more than one lung tracker. Acceptance remains subject to each organisation, supervisor or local credentialing process.</p></div>
   <div class="pw-grid">${PATHWAYS.filter((p) => p.id !== 'eusem2').map(pwCard).join('')}</div>
   <p class="source reveal" style="max-width:780px;margin-top:28px">The RCEM, FAMUS and FUSIC targets follow each body's published documents, checked on ${fmtDate(UK_TARGETS_CHECKED, { day: 'numeric', month: 'long', year: 'numeric' })}. The EUSEM, ACEM, CPoCUS and ACEP trackers are editable starting frameworks, not checked against those organisations' current documents, so adapt them to your local requirements. Curricula change, so confirm requirements with your supervisor and the accrediting body or local credentialing process. Wavelength is independent and is not run or endorsed by RCEM, the Society for Acute Medicine, the Intensive Care Society, EUSEM, ACEM, CPoCUS, ACEP or any other body.${hasAccreditationHub() ? ' <a class="text-link" href="/guides/pocus-accreditation/">Compare the pathways</a>.' : ''}</p>
 </div></section>
@@ -2128,7 +2128,7 @@ ${ctaBand('Tune in. <em>Log it.</em>', 'Free for every clinician who scans. Get 
     <ul class="checklist" style="margin-top:24px">${[
       `<b>RCEM:</b> DOPS and the entrustment decision in the RCEM e-portfolio.${guideHref('rcem') ? ` <a class="text-link" href="${guideHref('rcem')}">RCEM sign-off guide</a>` : ''}`,
       `<b>FAMUS:</b> a FAMUS report sheet for every scan, countersigned by your mentor, and the ACT sent to SAM.${guideHref('famus') ? ` <a class="text-link" href="${guideHref('famus')}">FAMUS guide</a>` : ''}`,
-      `<b>FUSIC:</b> the standard FUSIC reporting form for every scan, and a summary training record through the FUSIC portal.${guideHref('fusic') ? ` <a class="text-link" href="${guideHref('fusic')}">FUSIC guide</a>` : ''}`,
+      `<b>FUSIC:</b> FUSIC does not accept any electronic logbook, including Wavelength. Record and submit your training on the official FUSIC paperwork and portal, from the <a class="text-link" href="https://ics.ac.uk/learning/fusic.html" rel="noopener">Intensive Care Society's FUSIC pages</a>.`,
     ].map((x) => `<li>${tick}<span>${x}</span></li>`).join('')}</ul>
     <p style="color:var(--slate);margin-top:20px">Wavelength is not yet connected directly to any accrediting body's system. You attach the export and paste the verification link.</p>
   </div>
@@ -2147,7 +2147,7 @@ ${ctaBand('Tune in. <em>Log it.</em>', 'Free for every clinician who scans. Get 
 <section class="section"><div class="wrap">
   <div class="section-head"><p class="eyebrow reveal">Learn while you log</p><h2 class="reveal" data-d="1">Guides, Pearls and courses.</h2></div>
   <div class="post-grid">
-    ${hasAccreditationHub() ? `<a class="post-card reveal" href="/guides/pocus-accreditation/"><p class="eyebrow">Guide</p><h3>POCUS accreditation, pathway by pathway</h3><p>Which pathway fits you, and what RCEM, FAMUS, FUSIC and the international bodies ask for.</p><span class="meta">Free guide</span></a>` : ''}
+    ${hasAccreditationHub() ? `<a class="post-card reveal" href="/guides/pocus-accreditation/"><p class="eyebrow">Guide</p><h3>POCUS accreditation, pathway by pathway</h3><p>Which pathway fits you, what RCEM, FAMUS and the international bodies ask for, and where to find the official FUSIC information.</p><span class="meta">Free guide</span></a>` : ''}
     ${liveGuides.some((g) => g.slug === 'ultrasound-logbook') ? `<a class="post-card reveal" data-d="1" href="/guides/ultrasound-logbook/"><p class="eyebrow">Guide</p><h3>How to keep an ultrasound logbook</h3><p>What to record for every scan, how to keep patient data out, and the counting rules each pathway applies.</p><span class="meta">Free guide</span></a>` : ''}
     ${posts.length ? `<a class="post-card reveal" data-d="2" href="/learn/"><p class="eyebrow">Wavelength Pearls</p><h3>${posts.length} free ultrasound pearls</h3><p>One technique, one view or one pitfall at a time, each with a short test. Most pearls show which pathways their scan counts towards.</p><span class="meta">Free</span></a>` : ''}
   </div>
@@ -2173,8 +2173,8 @@ ${ctaBand('Tune in. <em>Log it.</em>', 'Free for every clinician who scans. Get 
       ['Does reaching my targets mean I am signed off or accredited?', 'No. Logging a scan, meeting a target in the app or receiving a sign-off does not by itself confer competence or accreditation. RCEM sign-off is by DOPS and your department\'s entrustment decision; FAMUS and FUSIC end with their own final assessment and paperwork, which you still complete. Wavelength keeps the evidence organised and shows how close you are.'],
     ]],
     ['evidence', 'Questions: sign-off, evidence and ARCP', [
-      ['Will RCEM, SAM or the Intensive Care Society accept it?', 'RCEM accepts any logbook platform that captures its minimum dataset and meets data protection rules, although its preferred platform is the RCEM e-portfolio. FAMUS and FUSIC have their own report sheets, reporting forms and final paperwork, which you still complete. Your supervisor and the accrediting body decide what they accept.'],
-      ['Does it replace my e-portfolio?', 'No. It organises your scans, sign-offs and assessments and builds a file for your portfolio. When you export, choose where it is going (the RCEM e-portfolio on risr/advance, the JRCPTB ePortfolio, FAMUS, FUSIC, appraisal or another portfolio) and the app shows the steps. It is not yet connected directly to any of these systems, so you attach the export to your portfolio entry. For RCEM, ask your supervisor to complete the DOPS in your e-portfolio too.'],
+      ['Will RCEM, SAM or the Intensive Care Society accept it?', 'RCEM accepts any logbook platform that captures its minimum dataset and meets data protection rules, although its preferred platform is the RCEM e-portfolio. FAMUS has its own report sheets and final paperwork, which you still complete. FUSIC does not accept any electronic logbook, including Wavelength: record and submit your FUSIC training on the official FUSIC paperwork and portal. Your supervisor and the accrediting body decide what they accept. Wavelength is not endorsed by FUSIC or the Intensive Care Society.'],
+      ['Does it replace my e-portfolio?', 'No. It organises your scans, sign-offs and assessments and builds a file for your portfolio. When you export, choose where it is going (the RCEM e-portfolio on risr/advance, the JRCPTB ePortfolio, FAMUS, appraisal or another portfolio) and the app shows the steps. It is not yet connected directly to any of these systems, so you attach the export to your portfolio entry. For RCEM, ask your supervisor to complete the DOPS in your e-portfolio too.'],
       ['How do I show my logbook at ARCP or to an assessor?', 'Tap <b>Me</b>, then <b>Export your logbook</b>: a PDF, Excel or CSV file of your scans, sign-offs, assessments and reflections. Add a verified summary if you want the panel to be able to check your figures online.'],
       ['What is a QR-verified summary?', 'When you export, Wavelength can work out your progress against each pathway from your synced logbook and store a snapshot with a code and QR code. Your supervisor, ARCP panel or accrediting body scans it and sees the same figures and sign-offs online. It shows counts and dates only, never findings or images, and you can withdraw it at any time.'],
       ['How does anyone know a sign-off is genuine?', 'Every sign-off and assessment has a code. Anyone can enter it at <a class="text-link" href="/verify/">thewavelength.co.uk/verify</a> and see the learner, the supervisor\'s name and role, the date and the scan types and dates, never findings or images. It also says whether the signer was a Wavelength Verified Supervisor at the time, a Wavelength account holder not approved at the time, or self-declared. Editing a signed scan voids its sign-off.'],
@@ -2211,7 +2211,7 @@ ${ctaBand('Tune in. <em>Log it.</em>', 'Free for every clinician who scans. Get 
     title: 'Logbook help',
     seoTitle: 'Logbook help: how to use the Wavelength app',
     pathname: href,
-    description: 'How to use the free Wavelength POCUS logbook, with answers on RCEM, FAMUS and FUSIC targets, sign-off, ARCP evidence, supervisors, backups and patient data.',
+    description: 'How to use the free Wavelength POCUS logbook, with answers on pathway targets, sign-off, ARCP evidence, supervisors, backups and patient data.',
     jsonld: [breadcrumbLd([{ label: 'Home', href: '/' }, { label: 'POCUS logbook', href: '/pocus-logbook/' }, { label: 'Help', href }]), faqLd(HQ.flatMap(([, , qs]) => qs.map(([q, ans]) => ({ q, a: ans.replace(/<[^>]+>/g, '') }))))],
     body: `${pageHero({ eyebrow: 'POCUS logbook', title: 'Logbook help.', lede: 'How to use the Wavelength app, one task at a time, and answers to the questions trainees and supervisors ask.', crumbs: [{ label: 'POCUS logbook', href: '/pocus-logbook/' }, { label: 'Help' }] })}
 <section class="section"><div class="wrap guide-wrap"><nav class="guide-toc reveal" aria-label="Contents"><p class="eyebrow">Contents</p><ol>${H.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ol></nav>
@@ -2655,7 +2655,7 @@ if (fs.existsSync(path.join(LEARN_DIR, 'images'))) copyDir(path.join(LEARN_DIR, 
 {
   const all = fs.readdirSync(LEARN_DIR).filter((f) => f.endsWith('.md')).map((f) => md.parse(fs.readFileSync(path.join(LEARN_DIR, f), 'utf8')).meta.slug ? { from: f.replace(/\.md$/, '').replace(/^\d{4}-\d{2}(-\d{2})?-/, ''), to: md.parse(fs.readFileSync(path.join(LEARN_DIR, f), 'utf8')).meta.slug } : null).filter((r) => r && r.from !== r.to);
     // Short, memorable paths people type or were given, pointing at the one page that serves that search.
-  const SHORT = [['/pearls', '/learn/'], ['/pocus-accreditation', '/guides/pocus-accreditation/'], ['/ultrasound-portfolio', '/pocus-logbook/']].filter(([, to]) => to in pages);
+  const SHORT = [['/pearls', '/learn/'], ['/pocus-accreditation', '/guides/pocus-accreditation/'], ['/ultrasound-portfolio', '/pocus-logbook/'], ['/guides/fusic-accreditation/at-a-glance', '/guides/fusic-accreditation/']].filter(([, to]) => to in pages);
   fs.writeFileSync(path.join(DIST, '_redirects'), all.flatMap((r) => [`/learn/${r.from}/ /learn/${r.to}/ 301`, `/learn/${r.from}/test/ /learn/${r.to}/test/ 301`, `/learn/${r.from} /learn/${r.to}/ 301`]).concat(SHORT.flatMap(([from, to]) => [`${from} ${to} 301`, `${from}/ ${to} 301`])).join('\n') + '\n');
 }
 // Last-modified dates for the sitemap: pearls use their review or publication date, Academy modules their publication date.

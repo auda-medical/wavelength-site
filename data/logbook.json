@@ -1995,7 +1995,7 @@
           ]
         }
       ],
-      "desc": "Intensive Care Society (UK). Heart, lung, abdomen, DVT and vascular access.",
+      "desc": "Intensive Care Society (UK). Heart, lung, abdomen, DVT and vascular access. A personal tracker only: not endorsed by FUSIC or the Intensive Care Society, and FUSIC does not accept logbook output from this app. Use the official FUSIC paperwork and portal.",
       "region": "UK"
     },
     {
@@ -3173,7 +3173,7 @@
       "region": ""
     }
   ],
-  "_help_destinations": "Export destinations. Steps show after a learner builds a portfolio export. Keep wording general: Wavelength is not integrated with these portfolios. body: how the About sheet names the organisation. layout: an Excel logbook arranged like the body's own logbook fields (src/app/formats.js explains the options; layout.source names the documents, checked in road-to-number-one report 01 on 13 Nov 2026). Wavelength's own arrangement, never an official form or a claim of acceptance.",
+  "_help_destinations": "Export destinations. Steps show after a learner builds a portfolio export. Keep wording general: Wavelength is not integrated with these portfolios. body: how the About sheet names the organisation. layout: an Excel logbook arranged like the body's own logbook fields (src/app/formats.js explains the options; layout.source names the documents, checked in road-to-number-one report 01 on 13 Nov 2026). Wavelength's own arrangement, never an official form or a claim of acceptance. No FUSIC destination or layout (1 Dec 2026): the Intensive Care Society says FUSIC accepts no electronic logbook and endorses no third-party tool.",
   "destinations": [
     {
       "id": "rcem",
@@ -3418,132 +3418,6 @@
           "Only a Supervisor registered on the FAMUS database signs the Assessment of Completion of Training (ACT); a mentor cannot. The ACT records the supervisor's SAM membership number and your professional registration number.",
           "Training should finish within 2 years of your first supervised scan. Keep your logbook up to date: it is used for reaccreditation every 3 years.",
           "Patient-identifiable data must not leave your trust. Training scans go on PACS or in the notes only if agreed at the time with an accredited practitioner."
-        ]
-      }
-    },
-    {
-      "id": "fusic",
-      "label": "FUSIC accreditation (Intensive Care Society)",
-      "pathway": "fusic",
-      "steps": [
-        "Share this PDF and the verification link with your FUSIC supervisor.",
-        "Upload it wherever your FUSIC accreditation asks for logbook evidence.",
-        "Once your targets are met, ask your supervisor to arrange the final assessment."
-      ],
-      "body": "the Intensive Care Society (FUSIC)",
-      "layout": {
-        "name": "FUSIC logbook layout",
-        "file": "Wavelength-FUSIC-logbook",
-        "sheets": "module",
-        "assessments": true,
-        "source": "FUSIC Heart Training Pack and Assessment Pack 2025 V1.3 (the training logbook table: study number, date, diagnosis, summary of main findings, mentor signature), the Lung, Abdomen, DVT and Vascular training details and the FUSIC FAQs of the Intensive Care Society. The first five columns follow that table; the rest are Wavelength's.",
-        "supervision": {
-          "direct": "Directly supervised",
-          "mentored": "Unsupervised, reviewed",
-          "independent": "Not reviewed"
-        },
-        "columns": [
-          [
-            "Study number",
-            "n",
-            8
-          ],
-          [
-            "Date",
-            "date",
-            11
-          ],
-          [
-            "Diagnosis",
-            "interpretation",
-            36
-          ],
-          [
-            "Summary of main findings",
-            "findings",
-            50
-          ],
-          [
-            "Mentor or trainer signature",
-            "signedBy",
-            26
-          ],
-          [
-            "Date signed",
-            "signedOn",
-            12
-          ],
-          [
-            "Sign-off code",
-            "signoffCode",
-            16
-          ],
-          [
-            "Training reference",
-            "ref",
-            14
-          ],
-          [
-            "Module",
-            "module",
-            14
-          ],
-          [
-            "Indication",
-            "indication",
-            30
-          ],
-          [
-            "Views obtained",
-            "f.views",
-            30
-          ],
-          [
-            "Image quality",
-            "quality",
-            12
-          ],
-          [
-            "Supervision",
-            "supervision",
-            22
-          ],
-          [
-            "Counts towards FUSIC",
-            "counts",
-            12
-          ],
-          [
-            "Mentor or trainer",
-            "supervisor",
-            22
-          ],
-          [
-            "Setting",
-            "setting",
-            18
-          ],
-          [
-            "Healthy volunteer",
-            "volunteer",
-            10
-          ],
-          [
-            "Formal imaging or outcome",
-            "outcome",
-            26
-          ],
-          [
-            "Reflection",
-            "reflection",
-            50
-          ]
-        ],
-        "notes": [
-          "FUSIC asks for its standard reporting form for every training scan. This file does not replace the reporting forms.",
-          "Only the Summary Training Record (STR) is submitted through the FUSIC Portal; the logbook stays with you. Complete the STR with your mentors and supervisor (Heart) or trainer (other modules).",
-          "Collect the logbook within 12 months from first scan to last, inside the 24-month accreditation window, with no more than 10% of scans on healthy volunteers. Course scans no longer count as supervised, and a repeat scan on the same patient counts only if the clinical picture has changed.",
-          "Attempt every view of the module on every scan. Store unsupervised scans for review under a training reference, never patient details."
         ]
       }
     },

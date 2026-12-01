@@ -4,7 +4,7 @@ short: POCUS accreditation
 slug: pocus-accreditation
 seoTitle: "POCUS accreditation: UK and international pathways"
 eyebrow: Guide · Accreditation
-summary: Which POCUS pathway fits you: RCEM, FAMUS and FUSIC compared side by side, with links to international pathways and frameworks from EUSEM, ACEM, CPoCUS and ACEP.
+summary: Which POCUS pathway fits you: RCEM and FAMUS compared side by side, where to find the official FUSIC information, and links to international pathways and frameworks from EUSEM, ACEM, CPoCUS and ACEP.
 date: 2026-10-05
 updated: 2026-11-14
 author: Dr Firas Abou-Auda
@@ -15,9 +15,9 @@ draft: false
 
 In the UK, each specialty body runs its own point-of-care ultrasound (POCUS) pathway, with its own scans, assessments, supervisors and paperwork. The one you need depends on your specialty, where you work and what your employer asks for.
 
-This guide compares the three main UK pathways side by side, then points to the main international pathways and frameworks. Each pathway is run by the organisation named against it. Wavelength is an independent education provider and does not accredit, credential or sign off anyone.
+This guide compares RCEM sign-off and FAMUS side by side, points you to the official FUSIC information, then points to the main international pathways and frameworks. Each pathway is run by the organisation named against it. Wavelength is an independent education provider and does not accredit, credential or sign off anyone.
 
-The UK details summarise our full RCEM, FAMUS and FUSIC guides, each checked against that body's own documents on 4 October 2026 and cited there. The section on international pathways and frameworks has not been checked against those bodies' documents, so it gives no requirements: follow the links to the official sources.
+The RCEM and FAMUS details summarise our full guides, each checked against that body's own documents on 4 October 2026 and cited there. For FUSIC we give no requirements: the Intensive Care Society sets and updates them on its own FUSIC pages. The section on international pathways and frameworks has not been checked against those bodies' documents, so it gives no requirements: follow the links to the official sources.
 
 > **In one line** Emergency medicine trainees in the UK work towards RCEM sign-off. Acute physicians usually take FAMUS from the Society for Acute Medicine. Intensive care clinicians, and anyone who wants focused echo, usually take FUSIC from the Intensive Care Society. Outside the UK, check your college, society or hospital for the rules that apply to you.
 
@@ -46,20 +46,22 @@ None of these comes from attending a course on its own. A course is one source o
 
 Many clinicians hold more than one. RCEM lists FAMUS and FUSIC as complementary evidence, and SAM recommends FUSIC Heart for focused echo because FAMUS has no cardiac module.
 
-## The UK pathways side by side
+## RCEM and FAMUS side by side
 
-| | RCEM PoCUS | FAMUS | FUSIC |
-|---|---|---|---|
-| Run by | Royal College of Emergency Medicine | Society for Acute Medicine (SAM) | Intensive Care Society (ICS) |
-| Who it is for | Emergency medicine trainees, and recommended for non-training EM clinicians | Registered healthcare professionals who look after acutely unwell adults | Any healthcare professional, of any grade and specialty |
-| Structure | Six modalities within SLO6 of the EM curriculum | Five modules: thoracic, abdominal/renal, DVT, ultrasound-assisted LP, peripheral vascular access | Heart, Lung, Abdomen, DVT, Vascular and Haemodynamics, plus fTOE |
-| Scan numbers | Indicative 5 to 25 per modality, not fixed targets | Minimum supervised scans (3 to 10) plus indicative mentored scans, with core pathology | Minimum totals of 10 to 50 per module, 5 to 20 directly supervised |
-| Assessment | DOPS for every modality, plus Mini-CEX, CbD, ACAT or ESLE | Assessment of Completion of Training (ACT), including a witnessed scan | Triggered assessment, or a central assessment for Haemodynamics |
-| Who signs off | Your supervisor or departmental PoCUS lead, at entrustment level 4 | A FAMUS supervisor registered with SAM for the module | A Mentor and Supervisor (Heart) or a Trainer (other modules) approved by the ICS |
-| Time limits | Sign-off by the end of ST5 should be the norm, says RCEM | Minimum training time per module; thoracic within two years of the first supervised scan | Logbook within 12 months, first scan to last; access lasts 24 months |
-| Paperwork | Evidence in the RCEM e-portfolio (risr/advance) | FAMUS report sheets, countersigned, and the ACT sent to SAM | FUSIC reporting form for every scan, and a summary training record through the FUSIC portal |
-| Fees | No separate PoCUS fee is set out in the RCEM sources our guide cites | £40 per module for SAM members, £80 for non-members (peripheral access is signed off locally) | £65 to £195 per module, depending on module and ICS membership |
-| Renewal | No renewal process is set out in the RCEM sources our guide cites | Every three years, with evidence of regular scanning | No formal reaccreditation cycle in the training packs |
+| | RCEM PoCUS | FAMUS |
+|---|---|---|
+| Run by | Royal College of Emergency Medicine | Society for Acute Medicine (SAM) |
+| Who it is for | Emergency medicine trainees, and recommended for non-training EM clinicians | Registered healthcare professionals who look after acutely unwell adults |
+| Structure | Six modalities within SLO6 of the EM curriculum | Five modules: thoracic, abdominal/renal, DVT, ultrasound-assisted LP, peripheral vascular access |
+| Scan numbers | Indicative 5 to 25 per modality, not fixed targets | Minimum supervised scans (3 to 10) plus indicative mentored scans, with core pathology |
+| Assessment | DOPS for every modality, plus Mini-CEX, CbD, ACAT or ESLE | Assessment of Completion of Training (ACT), including a witnessed scan |
+| Who signs off | Your supervisor or departmental PoCUS lead, at entrustment level 4 | A FAMUS supervisor registered with SAM for the module |
+| Time limits | Sign-off by the end of ST5 should be the norm, says RCEM | Minimum training time per module; thoracic within two years of the first supervised scan |
+| Paperwork | Evidence in the RCEM e-portfolio (risr/advance) | FAMUS report sheets, countersigned, and the ACT sent to SAM |
+| Fees | No separate PoCUS fee is set out in the RCEM sources our guide cites | £40 per module for SAM members, £80 for non-members (peripheral access is signed off locally) |
+| Renewal | No renewal process is set out in the RCEM sources our guide cites | Every three years, with evidence of regular scanning |
+
+For FUSIC, the Intensive Care Society publishes the current requirements, fees and paperwork on its [FUSIC pages](https://ics.ac.uk/learning/fusic.html).
 
 Every figure above comes from the full guide for that pathway, where each one is cited to the body's own documents. Fees and versions change, so check the official page before you pay or plan.
 
@@ -79,9 +81,7 @@ Read the [FAMUS accreditation guide](/guides/famus-accreditation/) or the [one-p
 
 ## FUSIC accreditation
 
-FUSIC is modular too. You find an approved mentor or trainer, register and pay, complete the online training or an approved course, collect your logbook within 12 months, pass a triggered assessment and submit your summary training record through the FUSIC portal. FUSIC Heart is the route many emergency and acute physicians take to focused echo.
-
-Read the [FUSIC accreditation guide](/guides/fusic-accreditation/) or the [one-page FUSIC summary](/guides/fusic-accreditation/at-a-glance/).
+FUSIC is the Intensive Care Society's focused ultrasound accreditation, and FUSIC Heart is the route many emergency and acute physicians take to focused echo. The Society sets the requirements and updates them regularly, so use its [FUSIC pages](https://ics.ac.uk/learning/fusic.html) for everything from registration to assessment. Our [FUSIC page](/guides/fusic-accreditation/) lists the official links. Wavelength is not endorsed or approved by FUSIC or the Intensive Care Society.
 
 ## International pathways and frameworks
 
@@ -117,27 +117,26 @@ The American College of Emergency Physicians publishes ultrasound guidelines. Th
 
 The rules on sharing scans between pathways are strict, so check each body's pack:
 
-- Scans logged for FAMUS may count towards FUSIC if they meet every FUSIC rule, including review by your FUSIC mentor or trainer and the 12-month window.
-- The Intensive Care Society accepts FAMUS thoracic in place of FUSIC Lung as a prerequisite for FUSIC Haemodynamics.
+- Whether scans, courses or other accreditations count towards FUSIC is for the Intensive Care Society to decide. Check its FUSIC pages before you rely on them.
 - RCEM lists FAMUS, FUSIC, FEEL, EGLS and BSE as complementary learning. None of them replaces RCEM sign-off.
 
 ## Common mistakes that delay accreditation
 
 These come up again and again across the pathways. Each one is avoidable.
 
-1. **Starting to scan before the paperwork.** FAMUS asks you to find a registered supervisor before you register. FUSIC asks you to register before anything else, and its 12-month clock starts with your first logbook scan.
-2. **Treating the number as the finish line.** RCEM numbers are indicative, and FAMUS and FUSIC minimums are a floor. Sign-off rests on the quality of your evidence and your supervisor's judgement.
-3. **Counting scans that do not count.** FUSIC allows no more than 10% of studies on healthy volunteers, and course scans no longer count as directly supervised. FAMUS counts simulator scans only when supervised and showing pathology, five at most.
+1. **Starting to scan before the paperwork.** FAMUS asks you to find a registered supervisor before you register. For other pathways, check the order of steps in the official documents before your first logbook scan.
+2. **Treating the number as the finish line.** RCEM numbers are indicative, and FAMUS minimums are a floor. Sign-off rests on the quality of your evidence and your supervisor's judgement.
+3. **Counting scans that do not count.** FAMUS counts simulator scans only when supervised and showing pathology, five at most. Every pathway sets its own counting rules, so check them before you log.
 4. **Leaving review to the end.** Mentors and trainers who see your scans every few weeks correct technique early. Review at the end risks losing scans altogether.
 5. **Rebuilding the logbook from memory.** Log every scan on the day, with no patient identifiers. A logbook reconstructed before ARCP or an assessment rarely convinces anyone.
-6. **Writing training findings in the notes.** FAMUS and FUSIC ask you not to put training scan findings in the clinical record until a trained person has verified them. RCEM asks you to report under local policy and state your level. Follow your department's policy.
+6. **Writing training findings in the notes.** FAMUS asks you not to put training scan findings in the clinical record until a trained person has verified them. RCEM asks you to report under local policy and state your level. Follow your department's policy.
 
 ## How Wavelength helps
 
 Wavelength teaches point-of-care ultrasound and gives you tools to organise your evidence. It does not accredit anyone.
 
 - **Learn.** Free [Wavelength Pearls](/learn/) and [Academy modules](/elearning/) cover the applications in each pathway. The [Core Emergency Ultrasound course](/courses/core-emergency-ultrasound/) is mapped to the RCEM curriculum. It is not RCEM, FAMUS or FUSIC accredited.
-- **Log.** The free [Wavelength POCUS logbook](/pocus-logbook/) tracks your scans against RCEM, FAMUS and FUSIC targets, with sign-offs, assessments and training windows. Wavelength can apply one scan to multiple selected pathway trackers when it meets their configured criteria. Acceptance remains subject to each organisation, supervisor or local credentialing process. It also has editable international frameworks for EUSEM, ACEM, CPoCUS and ACEP, as starting points you adapt to local requirements.
+- **Log.** The free [Wavelength POCUS logbook](/pocus-logbook/) tracks your scans against RCEM, FAMUS and other pathway targets, with sign-offs, assessments and training windows. Wavelength can apply one scan to multiple selected pathway trackers when it meets their configured criteria. Acceptance remains subject to each organisation, supervisor or local credentialing process. FUSIC does not accept any electronic logbook for accreditation, including this one. It also has editable international frameworks for EUSEM, ACEM, CPoCUS and ACEP, as starting points you adapt to local requirements.
 - **Submit.** Exports in PDF, Excel or CSV carry a verification code and QR code, and the app shows the steps for your portfolio. It is not yet connected directly to any accrediting body's system, so you still complete each body's own forms.
 
 ## Sources
