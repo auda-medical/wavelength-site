@@ -760,7 +760,7 @@ pages['/'] = layout({
       <svg class="steps-line" viewBox="0 0 1000 32" preserveAspectRatio="none" aria-hidden="true"><path d="M0 16 C 60 -4, 110 36, 170 16 S 280 -4, 340 16 S 450 36, 510 16 S 620 -4, 680 16 S 790 36, 850 16 S 960 -4, 1000 16"/></svg>
       <div class="step reveal"><h3>Book online</h3><p>Choose a date and pay securely by card. Your confirmation and joining details arrive by email.</p></div>
       <div class="step reveal" data-d="1"><h3>Prepare</h3><p>We send a pre-course reading pack so the day goes straight to scanning.</p></div>
-      <div class="step reveal" data-d="2"><h3>Scan</h3><p>A full day of small-group teaching and supervised hands-on practice.</p></div>
+      <div class="step reveal" data-d="2"><h3>Scan</h3><p>A full day of hands-on teaching and supervised practice, with one instructor to every four or five delegates.</p></div>
       <div class="step reveal" data-d="3"><h3>Sign off</h3><p>Take home your certificate, logbook template and a plan for supervised scans and assessment.</p></div>
     </div>
   </div>
@@ -844,7 +844,7 @@ function directorBlock() {
       { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: openCourses.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: url(`/courses/${c.slug}/`) })) },
       faqLd(coursesFaqs),
     ],
-    body: `${pageHero({ eyebrow: 'Courses', title: 'Ultrasound courses', lede: 'Start with the core course. Specialist courses follow, each built on the same small-group, hands-on approach.', crumbs: [{ label: 'Home', href: '/' }, { label: 'Courses' }] })}
+    body: `${pageHero({ eyebrow: 'Courses', title: 'Ultrasound courses', lede: 'Start with the core course. Specialist courses follow, each built on the same hands-on approach, with one instructor to every four or five delegates.', crumbs: [{ label: 'Home', href: '/' }, { label: 'Courses' }] })}
 <section class="section sand"><div class="wrap" style="display:grid;gap:32px">${openCourses.map((c) => courseCard(c, 'h2')).join('')}
   <div class="empty-dates reveal"><div><h2 class="display" style="font-size:34px;margin-bottom:8px">Tailored ultrasound training</h2><p>Teaching designed around your objectives, for individuals, groups and organisations, with flexible locations by arrangement. UK and international enquiries welcome.</p></div><a class="btn btn-teal cta-caps" href="/training/" data-m="courses-tailored">Enquire about tailored training ${arrow}</a></div>
   <div class="empty-dates reveal"><div><h2 class="display" style="font-size:34px;margin-bottom:8px">Specialist courses</h2><p>Further courses are in development. Tell us what you want to learn and we will let you know first.</p></div><a class="btn" href="${mailto(site.enquiriesEmail, 'Specialist courses: keep me informed')}">Keep me informed ${arrow}</a></div>
@@ -1028,7 +1028,7 @@ pages['/faculty/join/'] = layout({
 });
 const TRAINING_FAQS = [
   { q: 'Do you offer ultrasound training outside the UK?', a: 'Wavelength is based in the UK, and we welcome international training enquiries. Overseas programmes are considered individually, depending on the training requirements, location, equipment, faculty availability and practical arrangements. Please contact us with your requirements to discuss the available options.' },
-  { q: 'Can I enquire as an individual?', a: 'Yes. Individuals, small groups, clinical teams and organisations are all welcome to enquire. Tell us what you want to learn and we will suggest the most suitable option, which may be one of our open courses or a tailored session where that can be arranged.' },
+  { q: 'Can I enquire as an individual?', a: 'Yes. Individuals, groups of colleagues, clinical teams and organisations are all welcome to enquire. Tell us what you want to learn and we will suggest the most suitable option, which may be one of our open courses or a tailored session where that can be arranged.' },
   { q: 'How is a tailored programme priced?', a: 'Each enquiry is assessed on its merits. Where we can help, we send a bespoke proposal and a quotation based on the format, the number of participants, the faculty needed, equipment, venue and any travel. There is no obligation.' },
   { q: 'How many participants can you teach?', a: 'It depends on the format. Our hands-on teaching keeps to one instructor for every four or five participants, so larger groups need more faculty. Tell us your numbers and we will plan around them.' },
   { q: 'Where does the training take place?', a: 'At a location agreed with you: your hospital, clinic or education centre, or a venue we arrange. Locations and arrangements are agreed individually, taking into account travel logistics and availability. We need a room for teaching and space for scanning stations.' },
@@ -1051,18 +1051,18 @@ const TRAINING_FAQS = [
       { '@context': 'https://schema.org', '@type': 'Service', name: 'Tailored ultrasound training', serviceType: 'Point-of-care ultrasound training', url: url('/training/'), provider: { '@id': url('/#org') }, audience: { '@type': 'Audience', audienceType: 'Individual healthcare professionals, groups, clinical teams, hospitals, private clinics, healthcare organisations and training institutions' }, areaServed: { '@type': 'Country', name: 'United Kingdom' }, description: 'Expert-led ultrasound training designed around the learner’s objectives. Locations and arrangements are agreed individually; international enquiries are welcome and assessed individually.' },
       faqLd(TRAINING_FAQS),
     ],
-    body: `${pageHero({ eyebrow: 'Tailored Ultrasound Training', title: 'Ultrasound Training Tailored to Your Needs', lede: 'From focused practical sessions to bespoke ultrasound training programmes, Wavelength offers expert-led teaching designed around your learning objectives. Whether you are enquiring as an individual, a small group or an organisation, we welcome the opportunity to discuss your requirements.', crumbs: [{ label: 'Home', href: '/' }, { label: 'Tailored Ultrasound Training' }], extra: `<div class="hero-ctas rise"><a class="btn btn-teal cta-caps" href="#enquire" data-m="training-hero-enquire">Enquire about tailored training ${arrow}</a><a class="btn btn-ghost light cta-caps" href="/courses/" data-m="training-hero-courses">Explore our courses</a></div>` })}
+    body: `${pageHero({ eyebrow: 'Tailored Ultrasound Training', title: 'Ultrasound Training Tailored to Your Needs', lede: 'From focused practical sessions to bespoke ultrasound training programmes, Wavelength offers expert-led teaching designed around your learning objectives. Whether you are enquiring as an individual, a group of colleagues or an organisation, we welcome the opportunity to discuss your requirements.', crumbs: [{ label: 'Home', href: '/' }, { label: 'Tailored Ultrasound Training' }], extra: `<div class="hero-ctas rise"><a class="btn btn-teal cta-caps" href="#enquire" data-m="training-hero-enquire">Enquire about tailored training ${arrow}</a><a class="btn btn-ghost light cta-caps" href="/courses/" data-m="training-hero-courses">Explore our courses</a></div>` })}
 <section class="section"><div class="wrap split">
   <div><p class="eyebrow reveal">Who we teach</p><h2 class="statement reveal" data-d="1" style="margin-top:22px">Training for individuals, <span>groups and organisations.</span></h2></div>
   <div class="reveal" data-d="2">
     <p class="lede">We welcome enquiries from anyone who wants to build practical point-of-care ultrasound skills with experienced clinical teachers.</p>
-    <ul class="tt-audience">${['Individual healthcare professionals', 'Doctors', 'Ultrasound practitioners', 'Small groups', 'Clinical teams', 'Hospitals', 'Private clinics', 'Healthcare organisations', 'Training institutions', 'Other professional groups'].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <ul class="tt-audience">${['Individual healthcare professionals', 'Doctors', 'Ultrasound practitioners', 'Groups of colleagues', 'Clinical teams', 'Hospitals', 'Private clinics', 'Healthcare organisations', 'Training institutions', 'Other professional groups'].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
   </div>
 </div></section>
 <section class="section sand" id="options"><div class="wrap">
   <div class="section-head"><p class="eyebrow reveal">Ways we can help</p><h2 class="reveal" data-d="1">Built around your objectives.</h2><p class="reveal" data-d="2" style="color:var(--slate);margin-top:16px;max-width:680px">What we can offer depends on your objectives, numbers and location. We confirm the format, faculty and modules in a proposal before anything is booked.</p></div>
   <div class="pillars">
-    <div class="pillar reveal"><div class="num">01</div><h3>Focused practical sessions</h3><p>Hands-on teaching on the scans you need most, such as lung, focused cardiac or proximal DVT, for an individual, a small group or a team.</p></div>
+    <div class="pillar reveal"><div class="num">01</div><h3>Focused practical sessions</h3><p>Hands-on teaching on the scans you need most, such as lung, focused cardiac or proximal DVT, for an individual, a group of colleagues or a team.</p></div>
     <div class="pillar reveal" data-d="1"><div class="num">02</div><h3>A course for your group</h3><p>Our full-day core emergency ultrasound course, mapped to the RCEM curriculum, run for your group only, on dates agreed with you.</p></div>
     <div class="pillar reveal" data-d="2"><div class="num">03</div><h3>Bespoke programmes</h3><p>A programme over several sessions, for a new service, a regional training group or an organisation building ultrasound capability.</p></div>
   </div>

@@ -113,7 +113,7 @@ ${btn(link, 'View your certificate online', '#0F1E33', '#F7F5F0')}
 </td></tr>
 <tr><td bgcolor="#F7F5F0" style="background:#F7F5F0;padding:32px 48px;font-family:Arial,Helvetica,sans-serif;border-top:1px solid #E4E0D7;">
 <p style="${eyebrow}">Put it into practice</p>
-<p style="${p}">E-learning builds the knowledge. Supervised scanning builds the skill. Our one-day Core Emergency Ultrasound course is mapped to the RCEM curriculum and taught in small groups by FAMUS-accredited instructors and RCEM-approved ultrasound supervisors.</p>
+<p style="${p}">E-learning builds the knowledge. Supervised scanning builds the skill. Our one-day Core Emergency Ultrasound course is mapped to the RCEM curriculum and taught by FAMUS-accredited instructors and RCEM-approved ultrasound supervisors, with one instructor to every four or five delegates.</p>
 ${btn(`${SITE}/courses/core-emergency-ultrasound/?utm_source=academy&utm_medium=email&utm_campaign=certificate`, 'See the core course', '#7FC4CC', '#0F1E33')}
 </td></tr>
 <tr><td bgcolor="#0F1E33" style="background:#0F1E33;padding:32px 48px;border-radius:0 0 14px 14px;font-family:Arial,Helvetica,sans-serif;color:#B9C4D0;">
