@@ -1,6 +1,8 @@
 // Course delegates (migration 0021): the automatic emails around a course day, the private feedback form and the
 // certificate of attendance. Owner, 7 December 2026. What the emails say: worker/course-mail.js.
-//   Booking paid (worker/bookings.js)   the delegate is saved and the branded confirmation goes out at once
+//   Booking paid (worker/bookings.js)   the delegate is saved and the branded confirmation goes out at once; the owner is
+//                                       emailed who booked and what they need (bookingAlert)
+//   7 and 3 days before the course      the owner is emailed who is coming and their dietary and access needs (briefs)
 //   Course day, from the finish time    an email with the delegate's own feedback link (courseMailSweep, worker/cron.js)
 //   Three days later                    one reminder, if the form has not come back
 //   Feedback form sent                  the certificate of attendance is emailed with the PDF attached
@@ -9,6 +11,7 @@
 import TEMPLATE from './course-cert-template.bin';
 import META from './course-cert-template.json';
 import { stampCertificate, unprintable } from './cert.js';
+import { queueStmt, deliver as deliverNotice } from './notify.js';
 import { ORIGIN, BOOKINGS, esc, longDate, plainDate, addDays, hoursText, reviewUrl, londonNow, courseInfo, compose } from './course-mail.js';
 
 const enc = new TextEncoder();
@@ -36,6 +39,28 @@ export async function delegatesReady(env) {
   try { await env.DB.prepare('SELECT d.id FROM course_delegates d, course_mail m, course_feedback f LIMIT 0').all(); } catch { ok = false; }
   READY.set(env.DB, { ok, at: Date.now() });
   return ok;
+}
+
+// Dietary and access needs, phone and job (migration 0022). Deleted 30 days after the course (courseMailSweep).
+const DETAILS = new WeakMap();
+async function detailsReady(env) {
+  const c = DETAILS.get(env.DB);
+  if (c && (c.ok || Date.now() - c.at < 60e3)) return c.ok;
+  let ok = true;
+  try { await env.DB.prepare('SELECT needs FROM course_delegate_details LIMIT 0').all(); } catch { ok = false; }
+  DETAILS.set(env.DB, { ok, at: Date.now() });
+  return ok;
+}
+const saveDetails = (env, id, x) => env.DB.prepare("INSERT INTO course_delegate_details (delegate_id, needs, phone, role) VALUES (?,?,?,?) ON CONFLICT (delegate_id) DO UPDATE SET needs = excluded.needs, phone = excluded.phone, role = excluded.role, updated_at = datetime('now')").bind(id, x.needs, x.phone, x.role).run();
+// What they typed on the payment page: the Payment Link's own questions, by key, or by label if a key changes.
+export function detailsFromSession(s) {
+  const ask = (key, label) => {
+    const fs = s.custom_fields || [];
+    const f = fs.find((x) => x.key === key) || fs.find((x) => label.test((x.label && x.label.custom) || ''));
+    const v = f && (f.text || f.dropdown || f.numeric);
+    return clip(v && v.value, 300);
+  };
+  return { needs: ask('notes', /diet|access|allerg/i), phone: clip((s.customer_details || {}).phone, 40), role: ask('roleworkplace', /job|grade|workplace/i) };
 }
 
 // ---------- The delegate's own link: id plus an HMAC with a secret kept in the settings table ----------
@@ -81,8 +106,22 @@ export async function recordDelegate(env, s, course) {
       .bind(course.slug, course.date, info ? info.title : '', info ? info.venue : '', info ? info.cpd : null, name, email, session),
     env.DB.prepare("INSERT OR IGNORE INTO course_mail (delegate_id, kind) SELECT id, 'confirm' FROM course_delegates WHERE stripe_session = ? AND course_date != ''").bind(session),
   ]);
+  if (await detailsReady(env)) {
+    const x = detailsFromSession(s);
+    await env.DB.prepare('INSERT OR IGNORE INTO course_delegate_details (delegate_id, needs, phone, role) SELECT id, ?, ?, ? FROM course_delegates WHERE stripe_session = ?').bind(x.needs, x.phone, x.role, session).run();
+  }
   const m = await env.DB.prepare("SELECT m.id FROM course_mail m JOIN course_delegates d ON d.id = m.delegate_id WHERE d.stripe_session = ? AND m.kind = 'confirm' AND m.status = 'queued'").bind(session).first();
   return m ? m.id : null;
+}
+// Tells the owner about a paid booking: who, which course, and anything they need. Once per Checkout Session (the key).
+// The notification outbox forgets the contents once the email has gone.
+export async function bookingAlert(env, s, course) {
+  const cd = s.customer_details || {}, ci = s.collected_information || {}, i = courseInfo(course.slug, course.date);
+  const key = `course_booking:${s.id}`;
+  let count = 0;
+  if (i && (await delegatesReady(env))) count = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM course_delegates d WHERE d.course_slug = ? AND d.course_date = ? AND ${LIVE}`).bind(course.slug, course.date).first('n')) || 0;
+  await queueStmt(env, { key, kind: 'course_booking', to: BOOKINGS, toName: 'Wavelength', data: { name: clip(ci.individual_name || cd.individual_name || cd.name, 120), email: clip(cd.email || s.customer_email, 160), course: i ? i.title : '', when: i ? longDate(course.date) : '', paid: Number(s.amount_total) || 0, count, ...detailsFromSession(s) } }).run();
+  return deliverNotice(env, [key]);
 }
 const queue = (env, id, kind) => env.DB.prepare('INSERT OR IGNORE INTO course_mail (delegate_id, kind) VALUES (?, ?)').bind(id, kind);
 
@@ -124,6 +163,7 @@ export async function deliver(env, mailId, now = Date.now()) {
   try {
     const m = await env.DB.prepare('SELECT * FROM course_mail WHERE id = ?').bind(mailId).first();
     d = await env.DB.prepare('SELECT * FROM course_delegates WHERE id = ?').bind(m.delegate_id).first();
+    if (d && m.kind === 'confirm' && (await detailsReady(env))) d.needs = (await env.DB.prepare('SELECT needs FROM course_delegate_details WHERE delegate_id = ?').bind(d.id).first('needs')) || '';
     if (!d || !(await isLive(env, d.id))) { await set('held', 'Not attending: absent, cancelled or refunded'); return 'held'; }
     msg = compose(d, m.kind, { now, link: m.kind === 'feedback' || m.kind === 'reminder' ? ORIGIN + (await feedbackPath(env, d.id)) : '' });
     if (!msg) { await set('held', 'The course date is not on the website'); return 'held'; }
@@ -138,6 +178,29 @@ export async function deliver(env, mailId, now = Date.now()) {
 }
 
 const MAX_TRIES = 24;
+// Who is coming to a course date, with what they need. Newest booking last.
+async function coming(env, slug, date) {
+  const x = await detailsReady(env);
+  const { results = [] } = await env.DB.prepare(`SELECT d.id, d.name, d.email${x ? ", COALESCE(x.needs, '') AS needs, COALESCE(x.phone, '') AS phone, COALESCE(x.role, '') AS role" : ", '' AS needs, '' AS phone, '' AS role"} FROM course_delegates d ${x ? 'LEFT JOIN course_delegate_details x ON x.delegate_id = d.id' : ''} WHERE d.course_slug = ? AND d.course_date = ? AND ${LIVE} ORDER BY d.id`).bind(slug, date).all();
+  return results;
+}
+const upcoming = async (env, today) => (await env.DB.prepare("SELECT DISTINCT course_slug, course_date, course_title FROM course_delegates WHERE course_date >= ? ORDER BY course_date").bind(today).all()).results || [];
+// The owner's summary for the venue and the caterer, a week before the course and again three days before: each once.
+async function briefs(env, now) {
+  const l = londonNow(now);
+  if (l.minutes < 7 * 60) return;
+  for (const c of await upcoming(env, addDays(l.day, 1))) {
+    const days = [3, 7].find((n) => l.day >= addDays(c.course_date, -n));
+    if (!days) continue;
+    const key = `course_brief:${c.course_slug}:${c.course_date}:${days}`;
+    if (await env.DB.prepare('SELECT 1 AS x FROM notification_log WHERE key = ?').bind(key).first()) continue;
+    const people = await coming(env, c.course_slug, c.course_date);
+    if (!people.length) continue;
+    await queueStmt(env, { key, kind: 'course_brief', to: BOOKINGS, toName: 'Wavelength', data: { course: c.course_title, when: longDate(c.course_date), people: people.map(({ name, email, needs, phone, role }) => ({ name: name || email, needs, phone, role })) } }).run();
+    await deliverNotice(env, [key]);
+  }
+}
+
 // Twice an hour (worker/cron.js): queue what is due, then send a few. Cheap when there is nothing to do.
 export async function courseMailSweep(env, now = Date.now()) {
   if (!(await delegatesReady(env))) return { sent: 0 };
@@ -149,6 +212,8 @@ export async function courseMailSweep(env, now = Date.now()) {
     if (!i) continue;
     await env.DB.batch([env.DB.prepare('UPDATE course_delegates SET course_slug = ?, course_date = ?, course_title = ?, venue = ?, cpd_hours = ? WHERE id = ?').bind(x.course_slug, x.course_date, i.title, i.venue, i.cpd, x.id), queue(env, x.id, 'confirm')]);
   }
+  try { await briefs(env, now); } catch (e) { console.warn('course brief', e && e.message); }
+  if (await detailsReady(env)) await env.DB.prepare("DELETE FROM course_delegate_details WHERE delegate_id IN (SELECT id FROM course_delegates WHERE course_date != '' AND course_date < ?)").bind(addDays(today, -30)).run();
   const { results: dates = [] } = await env.DB.prepare('SELECT DISTINCT course_slug, course_date FROM course_delegates WHERE course_date BETWEEN ? AND ?').bind(since, today).all();
   for (const c of dates) {
     if (!finished(c.course_slug, c.course_date, now)) continue;
@@ -281,11 +346,29 @@ export async function courseFeedbackRoute(req, env, ctx, now = Date.now()) {
 
 // ---------- Admin: the Courses tab of the business dashboard (worker/business.js) ----------
 const KINDS = { confirm: 'Confirmation', feedback: 'Feedback link', reminder: 'Reminder', certificate: 'Certificate' };
+// The top of the Courses tab: everyone coming to each course still to run, with what they need on the day.
+export async function comingHtml(env, now = Date.now()) {
+  if (!(await delegatesReady(env))) return '';
+  const cards = [];
+  for (const c of await upcoming(env, londonNow(now).day)) {
+    const people = await coming(env, c.course_slug, c.course_date);
+    if (!people.length) continue;
+    const told = people.filter((p) => p.needs), quiet = people.filter((p) => !p.needs);
+    const called = (p) => esc(p.name || p.email);
+    cards.push(`<section class="biz-card"><h3 style="margin-top:0">${esc(c.course_title)}, ${esc(longDate(c.course_date))}</h3>
+    <p><b>${people.length} ${people.length === 1 ? 'delegate' : 'delegates'} coming.</b></p>
+    <p><b>Dietary and access needs:</b>${told.length ? '' : ' nobody has told us any.'}</p>${told.length ? `<ul>${told.map((p) => `<li><b>${called(p)}:</b> ${esc(p.needs)}</li>`).join('')}</ul>` : ''}
+    ${quiet.length ? `<p class="biz-note">Left it blank: ${quiet.map(called).join(', ')}.</p>` : ''}
+    <div class="biz-tw"><table><thead><tr><th scope="col">Delegate</th><th scope="col">Job and workplace</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Dietary, access or other notes</th></tr></thead><tbody>${people.map((p) => `<tr><td><b>${called(p)}</b></td><td>${esc(p.role) || '–'}</td><td>${esc(p.phone) || '–'}</td><td>${esc(p.email)}</td><td>${p.needs ? `<b>${esc(p.needs)}</b>` : 'Left blank'}</td></tr>`).join('')}</tbody></table></div></section>`);
+  }
+  return `<h3>Who is coming</h3>${cards.join('') || '<p class="biz-empty">No delegates booked on a course still to run.</p>'}${cards.length ? '<p class="biz-note">You are emailed this summary 7 days and 3 days before each course. If someone tells you about their needs by email or phone, add it under Delegates, further down.</p>' : ''}`;
+}
 export async function delegatesAdminHtml(env, dateOpts) {
   if (!(await delegatesReady(env))) return '<h3>Delegates</h3><p class="biz-empty">Delegates need migration 0021. It is not applied to this database yet.</p>';
   const { results: ds = [] } = await env.DB.prepare('SELECT * FROM course_delegates ORDER BY course_date DESC, id DESC LIMIT 200').all();
   const { results: ms = [] } = await env.DB.prepare('SELECT * FROM course_mail ORDER BY id DESC LIMIT 1000').all();
   const { results: fs = [] } = await env.DB.prepare('SELECT f.*, d.name FROM course_feedback f JOIN course_delegates d ON d.id = f.delegate_id ORDER BY f.id DESC LIMIT 100').all();
+  const { results: xs = [] } = (await detailsReady(env)) ? await env.DB.prepare('SELECT * FROM course_delegate_details').all() : {};
   const today = londonNow().day;
   const mail = (d, k) => {
     const m = ms.find((x) => x.delegate_id === d.id && x.kind === k);
@@ -295,22 +378,24 @@ export async function delegatesAdminHtml(env, dateOpts) {
     return `<div>${KINDS[k]}: ${text}${can ? ` <form class="biz-i" method="post" style="display:inline-flex"><input type="hidden" name="action" value="delegate_send"><input type="hidden" name="id" value="${d.id}"><input type="hidden" name="kind" value="${k}"><button class="btn btn-ghost small" type="submit">${m ? 'Send again' : 'Send now'}</button></form>` : ''}</div>`;
   };
   const avg = (k) => { const x = fs.filter((f) => f[k] != null); return x.length ? (x.reduce((a, f) => a + f[k], 0) / x.length).toFixed(1) : '–'; };
-  const edit = (d) => `<form class="biz-i" method="post"><input type="hidden" name="action" value="delegate_update"><input type="hidden" name="id" value="${d.id}"><input name="name" aria-label="Name" value="${esc(d.name)}" maxlength="120"><input name="email" type="email" aria-label="Email" value="${esc(d.email)}" maxlength="160"><select name="status" aria-label="Status">${[['booked', 'Booked'], ['absent', 'Absent'], ['cancelled', 'Cancelled']].map(([k, l]) => `<option value="${k}"${d.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn btn-ghost small" type="submit">Save</button></form>`;
+  const edit = (d, x = xs.find((y) => y.delegate_id === d.id) || {}) => `<form class="biz-i" method="post"><input type="hidden" name="action" value="delegate_update"><input type="hidden" name="id" value="${d.id}"><input name="needs" aria-label="Dietary, access or other notes" placeholder="Dietary, access or other notes" value="${esc(x.needs)}" maxlength="300"><input name="phone" aria-label="Phone" placeholder="Phone" value="${esc(x.phone)}" maxlength="40"><input name="role" aria-label="Job and workplace" placeholder="Job and workplace" value="${esc(x.role)}" maxlength="300"><input name="name" aria-label="Name" value="${esc(d.name)}" maxlength="120"><input name="email" type="email" aria-label="Email" value="${esc(d.email)}" maxlength="160"><select name="status" aria-label="Status">${[['booked', 'Booked'], ['absent', 'Absent'], ['cancelled', 'Cancelled']].map(([k, l]) => `<option value="${k}"${d.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn btn-ghost small" type="submit">Save</button></form>`;
   return `<h3>Delegates</h3><p class="biz-note">People who pay through Stripe appear here by themselves and get their confirmation at once. From the finish time on the course day each gets a feedback link, and a certificate when the form comes back. <b>Before the course ends, set anyone who did not come to "Absent"</b>: they then get neither.</p>
   ${ds.length ? `<div class="biz-tw"><table><thead><tr><th scope="col">Delegate</th><th scope="col">Course</th><th scope="col">Emails</th><th scope="col">Edit</th></tr></thead><tbody>${ds.map((d) => `<tr><td><b>${esc(d.name || '(no name)')}</b><br>${esc(d.email)}</td><td>${esc(d.course_title || 'Unassigned')}<br><span class="biz-note">${esc(d.course_date)}${d.cert_code ? ` · <a class="text-link" href="/elearning/certificate/${esc(d.cert_code)}/">${esc(d.cert_code)}</a>` : ''}</span></td><td>${Object.keys(KINDS).map((k) => mail(d, k)).join('')}</td><td>${edit(d)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="biz-empty">No delegates yet.</p>'}
-  <h3>Add a delegate</h3><form class="biz-f" method="post"><input type="hidden" name="action" value="delegate_add"><label>Course date<select name="course" required>${dateOpts.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></label><label>Name<input name="name" maxlength="120" required></label><label>Email<input name="email" type="email" maxlength="160" required></label><label>Confirmation email<select name="confirm"><option value="no">Do not send: already confirmed</option><option value="yes">Send it now</option></select></label><button class="btn btn-teal small" type="submit">Add delegate</button></form>
+  <h3>Add a delegate</h3><form class="biz-f" method="post"><input type="hidden" name="action" value="delegate_add"><label>Course date<select name="course" required>${dateOpts.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></label><label>Name<input name="name" maxlength="120" required></label><label>Email<input name="email" type="email" maxlength="160" required></label><label>Dietary, access or other notes<input name="needs" maxlength="300"></label><label>Phone<input name="phone" maxlength="40"></label><label>Job and workplace<input name="role" maxlength="300"></label><label>Confirmation email<select name="confirm"><option value="no">Do not send: already confirmed</option><option value="yes">Send it now</option></select></label><button class="btn btn-teal small" type="submit">Add delegate</button></form>
   <h3>Feedback</h3>${fs.length ? `<p class="biz-note">${fs.length} form${fs.length === 1 ? '' : 's'}. Averages out of 5: overall ${avg('overall')}, teaching ${avg('teaching')}, scanning time ${avg('hands_on')}, organisation ${avg('organisation')}, reading ${avg('reading')}. Confidence ${avg('confidence_before')} before, ${avg('confidence_after')} after. Recommend ${avg('recommend')} out of 10.</p><div class="biz-tw"><table><thead><tr><th scope="col">Delegate</th><th scope="col">Overall</th><th scope="col">Did well</th><th scope="col">Do better</th><th scope="col">Quote?</th></tr></thead><tbody>${fs.map((f) => `<tr><td>${esc(f.name)}<br><span class="biz-note">${esc(f.course_date)}${f.best_session ? ` · best: ${esc(f.best_session)}` : ''}</span></td><td>${f.overall}/5</td><td>${esc(f.went_well)}</td><td>${esc(f.improve)}</td><td>${f.quote_ok ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="biz-empty">No feedback yet.</p>'}`;
 }
 export async function delegateAdminPost(env, f) {
   if (!(await delegatesReady(env))) return 'Delegates need migration 0021.';
   const action = String(f.get('action') || '');
   const name = clip(f.get('name'), 120), email = clip(f.get('email'), 160).toLowerCase();
+  const keep = async (id) => { if (f.has('needs') && (await detailsReady(env))) await saveDetails(env, id, { needs: clip(f.get('needs'), 300), phone: clip(f.get('phone'), 40), role: clip(f.get('role'), 300) }); };
   if (action === 'delegate_add') {
     const [slug, date] = String(f.get('course') || '').split('@');
     const i = courseInfo(slug, date);
     if (!i || !name || !EMAIL.test(email)) return 'Choose a course date and enter a name and an email address.';
     if (await env.DB.prepare('SELECT id FROM course_delegates WHERE course_slug = ? AND course_date = ? AND email = ?').bind(slug, date, email).first()) return 'That email address is already on this course.';
     const r = await env.DB.prepare("INSERT INTO course_delegates (course_slug, course_date, course_title, venue, cpd_hours, name, email, source) VALUES (?,?,?,?,?,?,?,'manual')").bind(slug, date, i.title, i.venue, i.cpd, name, email).run();
+    await keep(r.meta.last_row_id);
     return f.get('confirm') === 'yes' ? sendNow(env, r.meta.last_row_id, 'confirm') : 'Delegate added. No email was sent.';
   }
   const id = Number(f.get('id'));
@@ -320,6 +405,7 @@ export async function delegateAdminPost(env, f) {
     if (!EMAIL.test(email)) return 'Enter a valid email address.';
     const status = ['booked', 'absent', 'cancelled'].includes(f.get('status')) ? f.get('status') : d.status;
     await env.DB.prepare('UPDATE course_delegates SET name = ?, email = ?, status = ? WHERE id = ?').bind(name, email, status, id).run();
+    await keep(id);
     if (status === 'booked' && d.status !== 'booked') await env.DB.prepare("UPDATE course_mail SET status = 'queued', error = NULL WHERE delegate_id = ? AND status = 'held'").bind(id).run();
     return 'Delegate updated.';
   }

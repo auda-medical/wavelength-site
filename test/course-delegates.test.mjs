@@ -6,7 +6,7 @@ import { makeEnv, ctx, ORIGIN } from './helpers/env.mjs';
 import worker from '../worker/index.js';
 import { signStripe, courseFor } from '../worker/bookings.js';
 import { runScheduled, MONITOR_CRON } from '../worker/cron.js';
-import { courseMailSweep, feedbackPath, courseFeedbackRoute, delegateAdminPost, delegatesAdminHtml, readFeedback } from '../worker/course-delegates.js';
+import { courseMailSweep, feedbackPath, courseFeedbackRoute, delegateAdminPost, delegatesAdminHtml, comingHtml, detailsFromSession, readFeedback } from '../worker/course-delegates.js';
 import { compose, joiningBy, courseInfo } from '../worker/course-mail.js';
 import SITE from '../worker/site-data.json'; // the Worker's own copy (test/helpers/loader.mjs)
 
@@ -31,11 +31,11 @@ const DAY = Date.parse('2030-03-04T00:00:00Z'), HOUR = 36e5;
 
 // A test environment whose emails land in `out`. status: what the email provider answers (a function of the body).
 function setup(status = () => 200) {
-  const out = [];
-  globalThis.fetch = async (url, init) => { const b = JSON.parse(init.body); const s = status(b); if (s === 0) throw new Error('timeout'); if (s === 200) out.push(b); return new Response('{}', { status: s }); };
+  const out = [], owner = [];
+  globalThis.fetch = async (url, init) => { const b = JSON.parse(init.body); const s = status(b); if (s === 0) throw new Error('timeout'); if (s === 200) (b.to[0].email_address.address === 'bookings@thewavelength.co.uk' ? owner : out).push(b); return new Response('{}', { status: s }); };
   const env = makeEnv({ STRIPE_WEBHOOK_SECRET: SECRET, ZEPTOMAIL_TOKEN: 'test', ASSETS: { fetch: async () => new Response('<div id="cert-title"></div><div id="feedback-root"></div><div id="cert-root"></div>', { headers: { 'Content-Type': 'text/html' } }) } });
   const jobs = [];
-  return { env, out, c: { waitUntil: (p) => jobs.push(p) }, settle: async () => { while (jobs.length) await jobs.shift(); } };
+  return { env, out, owner, c: { waitUntil: (p) => jobs.push(p) }, settle: async () => { while (jobs.length) await jobs.shift(); } };
 }
 const evt = (id, obj = {}, live = true) => ({ id: 'evt_' + id, type: 'checkout.session.completed', livemode: live, data: { object: { id: 'cs_' + id, mode: 'payment', payment_status: 'paid', amount_total: 37500, currency: 'gbp', payment_intent: 'pi_' + id, payment_link: 'plink_test', customer_details: { name: 'CARD HOLDER', email: 'Ada@Example.com' }, collected_information: { individual_name: 'Dr Ada Example' }, ...obj } } });
 const hook = async (t, e) => { const raw = JSON.stringify(e); const r = await worker.fetch(new Request(`${ORIGIN}/api/stripe/webhook`, { method: 'POST', headers: { 'Stripe-Signature': await signStripe(SECRET, raw) }, body: raw }), t.env, t.c); await t.settle(); return r; };
@@ -243,4 +243,84 @@ test('before migration 0021 nothing breaks: bookings still record and the sweep 
 test('cron: minutes 24 and 54 send course emails, the others check sources', () => {
   const at = (m) => runScheduled({ cron: MONITOR_CRON, scheduledTime: Date.UTC(2030, 0, 1, 10, m) }, { DB: {} }, { waitUntil() {} }, { dailyLifecycle() {}, scheduledNewsletter() {}, monitorRun() {}, courseMail() {} });
   assert.deepEqual([4, 14, 24, 34, 44, 54].map(at), ['source-monitor', 'source-monitor', 'course-mail', 'source-monitor', 'source-monitor', 'course-mail']);
+});
+
+// ---------- What delegates tell us for the day (migration 0022) ----------
+const ASKED = { custom_fields: [{ key: 'roleworkplace', label: { custom: 'Job title or grade, and workplace' }, text: { value: 'Registrar, Test Hospital' } }, { key: 'registration', label: { custom: 'GMC, NMC or HCPC number' }, text: { value: '7654321' } }, { key: 'notes', label: { custom: 'Dietary requirements or other notes' }, text: { value: 'Vegan & <b>nut allergy</b>' } }], customer_details: { name: 'CARD HOLDER', email: 'ada@example.com', phone: '+447700900123' } };
+
+test('what they type on the payment page reaches the owner at once, the Courses page and their confirmation', async () => {
+  const t = setup();
+  await hook(t, evt('n', ASKED));
+  await hook(t, evt('n', ASKED));
+  await hook(t, { ...evt('n', ASKED), id: 'evt_n_again' });
+  assert.equal(t.owner.length, 1, 'the owner hears once');
+  assert.match(t.owner[0].subject, /New booking: Dr Ada Example \(Vegan/);
+  for (const x of [/Vegan &amp; &lt;b&gt;nut allergy/, /Registrar, Test Hospital/, /\+447700900123/, /Monday 4 March 2030/, /£375\.00/, /on this date so far: 1/]) assert.match(t.owner[0].htmlbody, x);
+  assert.doesNotMatch(JSON.stringify(t.owner), /7654321/, 'registration numbers stay in Stripe');
+  assert.equal((await one(t.env, "SELECT payload FROM notification_log WHERE kind = 'course_booking'")).payload, null, 'the outbox forgets the contents');
+  assert.equal(t.out.length, 1);
+  assert.match(t.out[0].htmlbody, /you told us: <b[^>]*>Vegan &amp; &lt;b&gt;nut allergy/);
+  const page = await comingHtml(t.env, DAY - 30 * 24 * HOUR);
+  for (const x of [/1 delegate coming/, /Dr Ada Example:<\/b> Vegan &amp; &lt;b&gt;nut allergy/, /\+447700900123/, /Registrar, Test Hospital/]) assert.match(page, x);
+  assert.doesNotMatch(page, /<b>nut/);
+});
+
+test('a blank answer is shown as blank, test payments alert nobody, and a booking without a date still alerts', async () => {
+  const t = setup();
+  await hook(t, evt('b'));
+  assert.match(t.owner[0].htmlbody, /notes: left blank/);
+  assert.match(await comingHtml(t.env, DAY - 30 * 24 * HOUR), /Left it blank: Dr Ada Example/);
+  await hook(t, evt('t', ASKED, false));
+  assert.equal(t.owner.length, 1);
+  await hook(t, evt('o', { ...ASKED, payment_link: 'plink_other' }));
+  assert.match(t.owner[1].htmlbody, /please assign it on the Courses page/);
+  assert.deepEqual(detailsFromSession({}), { needs: '', phone: '', role: '' });
+});
+
+test('an administrator can add and change what a delegate needs', async () => {
+  const t = setup();
+  const act = (o) => delegateAdminPost(t.env, form(o));
+  await act({ action: 'delegate_add', course: `${C.slug}@2030-03-04`, name: 'Dr Manual', email: 'manual@example.com', confirm: 'no', needs: 'Vegetarian', phone: '1', role: 'Fellow' });
+  assert.match(await comingHtml(t.env, DAY - 30 * 24 * HOUR), /Dr Manual:<\/b> Vegetarian/);
+  await act({ action: 'delegate_update', id: '1', name: 'Dr Manual', email: 'manual@example.com', status: 'booked' });
+  assert.match(await comingHtml(t.env, DAY - 30 * 24 * HOUR), /Vegetarian/, 'a form without the box leaves it alone');
+  await act({ action: 'delegate_update', id: '1', name: 'Dr Manual', email: 'manual@example.com', status: 'booked', needs: 'Halal', phone: '2', role: 'Fellow' });
+  assert.match(await comingHtml(t.env, DAY - 30 * 24 * HOUR), /Dr Manual:<\/b> Halal/);
+  assert.match(await delegatesAdminHtml(t.env, [['a@b', 'A']]), /value="Halal"/);
+  await act({ action: 'delegate_update', id: '1', name: 'Dr Manual', email: 'manual@example.com', status: 'cancelled' });
+  assert.match(await comingHtml(t.env, DAY - 30 * 24 * HOUR), /No delegates booked/);
+});
+
+test('the owner is told who is coming 7 and 3 days before, once each; needs are deleted 30 days after', async () => {
+  const t = setup();
+  await hook(t, evt('a', ASKED));
+  await hook(t, evt('b', { customer_details: { name: 'x', email: 'bo@example.com' }, collected_information: { individual_name: 'Dr Bo' } }));
+  t.owner.length = 0;
+  const day = 24 * HOUR, at9 = DAY + 9 * HOUR;
+  await courseMailSweep(t.env, at9 - 8 * day);
+  assert.equal(t.owner.length, 0);
+  await courseMailSweep(t.env, DAY - 7 * day + 5 * HOUR);
+  assert.equal(t.owner.length, 0, 'not before 7 in the morning');
+  for (let i = 0; i < 3; i++) await courseMailSweep(t.env, at9 - 7 * day + i * day);
+  assert.equal(t.owner.length, 1);
+  assert.match(t.owner[0].subject, /^2 delegates coming: Test Ultrasound Course/);
+  for (const x of [/Dr Ada Example: Vegan/, /Left it blank: Dr Bo/, /\+447700900123/]) assert.match(t.owner[0].htmlbody, x);
+  for (let i = 0; i < 4; i++) await courseMailSweep(t.env, at9 - 3 * day + i * day);
+  assert.equal(t.owner.length, 2, 'nothing on the course day itself');
+  const left = async () => (await one(t.env, 'SELECT COUNT(*) AS n FROM course_delegate_details')).n;
+  await courseMailSweep(t.env, at9 + 30 * day);
+  assert.equal(await left(), 2);
+  await courseMailSweep(t.env, at9 + 31 * day);
+  assert.equal(await left(), 0);
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_delegates')).n, 2, 'the attendance record stays');
+});
+
+test('before migration 0022 bookings, confirmations and the owner\'s alert still work', async () => {
+  const t = setup();
+  t.env.DB = makeEnv({}, { skipMigrations: ['0022_course_delegate_details.sql'] }).DB;
+  await hook(t, evt('a', ASKED));
+  assert.equal(t.out.length, 1);
+  assert.match(t.owner[0].htmlbody, /Vegan/);
+  assert.match(await comingHtml(t.env, DAY - 30 * 24 * HOUR), /Dr Ada Example/);
+  assert.match(await delegatesAdminHtml(t.env, [['a@b', 'A']]), /Dr Ada Example/);
 });

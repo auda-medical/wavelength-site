@@ -68,6 +68,7 @@ export function deliverLater(env, ctx, keys) {
 
 // ---------- Templates ----------
 // No email carries findings, registration numbers, evidence or reasons the recipient should not see.
+const dot = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 const list = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 export function render(kind, d) {
   const hi = d.firstName ? `Hello ${d.firstName},` : 'Hello,';
@@ -253,6 +254,28 @@ export function render(kind, d) {
     }),
     // The weekly Pearl email (worker/newsletter.js tellOwner), only when a person must act. d.reason picks the text.
     newsletter_alert: () => newsletterAlert(d),
+    // Courses (worker/course-delegates.js), to the owner only: a paid booking, and who is coming before a course day.
+    course_booking: () => ({
+      subject: `New booking: ${d.name || d.email}${d.needs ? ` (${d.needs.slice(0, 60)})` : ''}`,
+      heading: 'New course booking',
+      paragraphs: [`${d.name || 'Someone'} has booked ${d.course ? `${d.course}, ${d.when}` : 'a course. The payment does not say which date, so please assign it on the Courses page'}.`,
+        dot(`Dietary, access or other notes: ${d.needs || 'left blank'}`),
+        d.role ? dot(`Job and workplace: ${d.role}`) : null, d.phone ? `Phone: ${d.phone}.` : null, `Email: ${d.email || 'not given'}.`,
+        `Paid: £${(d.paid / 100).toFixed(2)}.`, d.count ? `Delegates on this date so far: ${d.count}.` : null],
+      button: { href: `${SITE}/admin/business/courses/`, label: 'Open the Courses page' },
+    }),
+    course_brief: () => {
+      const told = (d.people || []).filter((p) => p.needs), quiet = (d.people || []).filter((p) => !p.needs), n = (d.people || []).length;
+      return {
+        subject: `${n} ${n === 1 ? 'delegate' : 'delegates'} coming: ${d.course}, ${d.when}`,
+        heading: 'Who is coming',
+        paragraphs: [`${n} ${n === 1 ? 'delegate is' : 'delegates are'} coming to ${d.course} on ${d.when}. For lunch, add yourself, the faculty and the scanning volunteers.`,
+          told.length ? 'Dietary, access and other notes:' : 'Nobody has told us about any dietary or access needs.', ...told.map((p) => dot(`${p.name}: ${p.needs}`)),
+          quiet.length ? `Left it blank: ${list(quiet.map((p) => p.name))}.` : null,
+          'Contacts for the day:', ...(d.people || []).map((p) => `${[p.name, p.role, p.phone || 'no phone number'].filter(Boolean).join(', ')}.`)],
+        button: { href: `${SITE}/admin/business/courses/`, label: 'Open the Courses page' },
+      };
+    },
   };
   const f = T[kind];
   if (!f) return null;

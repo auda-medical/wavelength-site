@@ -7,7 +7,7 @@
 // Idempotent: each Stripe event id is processed once (stripe_events), and a Checkout Session maps to one booking
 // (UNIQUE stripe_session), so a repeated or replayed webhook never double-counts revenue.
 import SITE from './site-data.json';
-import { recordDelegate, deliver } from './course-delegates.js';
+import { recordDelegate, bookingAlert, deliver } from './course-delegates.js';
 
 const enc = new TextEncoder();
 const TOLERANCE = 300; // seconds, as Stripe recommends
@@ -114,12 +114,14 @@ export async function handleStripe(req, env, ctx) {
       outcome = 'refund';
     } else outcome = 'refund_unmatched';
   }
-  // A paid place: the delegate and their confirmation email. A failure here never loses the booking or the event.
+  // A paid place: the delegate, their confirmation email, and an email telling the owner. A failure here never loses the booking or the event.
   if (outcome === 'paid' && live) {
     try {
       const mail = await recordDelegate(env, o, courseFor(o));
       if (mail) { const job = deliver(env, mail); if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job; }
     } catch (e) { console.warn('course delegate', e && e.message); }
+    const tell = bookingAlert(env, o, courseFor(o)).catch((e) => console.warn('booking alert', e && e.message));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(tell); else await tell;
   }
   await env.DB.prepare('INSERT OR IGNORE INTO stripe_events (id, type, outcome) VALUES (?, ?, ?)').bind(String(evt.id), String(evt.type).slice(0, 80), outcome).run();
   return Response.json({ received: true, outcome });

@@ -9,7 +9,7 @@ import * as D from './business-data.js';
 import { columns, bars } from './charts.js';
 import { rollup } from './metrics.js';
 import { bookingAdminPost, pence, STATUSES } from './bookings.js';
-import { delegatesAdminHtml, delegateAdminPost } from './course-delegates.js';
+import { comingHtml, delegatesAdminHtml, delegateAdminPost } from './course-delegates.js';
 import FORM from './department-form.json';
 import OPPORTUNITIES from '../data/opportunities.json';
 import { pathwayReport } from './verification/pathways.js';
@@ -244,7 +244,7 @@ async function coursesPage(env, url, msg) {
   const cd = D.courseDates(bookings, ledger, SITE.courses, st.vat_registered || '');
   const web = rd.metrics && st.web_start ? await D.sums(env, r.from, r.to, ['pv.path', 'ev.book']) : null;
   const dateOpts = (SITE.courses || []).flatMap((c) => (c.dates || []).map((d) => [`${c.slug}@${d.date}`, `${c.title}, ${d.date}`]));
-  return `${head}<p class="biz-note">Paid places come only from verified Stripe webhooks or bookings you record here with a payment reference. "Book now" clicks are booking initiations, not sales. Revenue is dated by the course date.</p>
+  return `${head}${await comingHtml(env)}<h3>Places and money</h3><p class="biz-note">Paid places come only from verified Stripe webhooks or bookings you record here with a payment reference. "Book now" clicks are booking initiations, not sales. Revenue is dated by the course date.</p>
   ${table(['Course date', 'r:Capacity', 'r:Paid places', 'r:Pending', 'r:Occupancy', 'r:Gross', 'r:Refunds', 'r:Net', 'r:Fees', 'r:Delivery costs', 'r:Profit', 'r:Margin'], cd.map((c) => [`${esc(c.title)}<br><span class="biz-note">${c.date}, ${esc(c.venue)}</span>`, c.capacity ?? '–', c.places, c.pending, pc(c.occupancy), money(c.income), money(c.refunds), money(c.net), money(c.fees), money(c.direct), money(c.grossProfit), pc(c.grossMargin)]))}
   <p class="biz-note">Fees include Stripe's standard UK card price (1.5% + 20p) where the actual fee is not recorded; those are estimates. Delivery costs are ledger lines linked to the course date (Finance tab).</p>
   ${web ? `<h3>Course page engagement (${esc(r.label)})</h3>${table(['Page', 'r:Page views', 'r:Booking initiations'], (SITE.courses || []).map((c) => [`/courses/${esc(c.slug)}/`, D.total(web, 'pv.path', `/courses/${c.slug}/`), D.total(web, 'ev.book', `/courses/${c.slug}/`)]))}` : ''}

@@ -81,9 +81,9 @@ ${cardBox([['Date', `<b>${esc(when)}</b><br>Registration from ${esc(i.start)}, f
 <div style="${P}">We will email your joining instructions and pre-course reading <b>${by}</b>. If nothing has arrived by then, please check your spam or junk folder, then email <a href="mailto:${BOOKINGS}" style="${A}">${BOOKINGS}</a> and we will send them again.</div>
 <div style="${P}"><b style="color:#0F1E33;">Your logbook is the Wavelength app.</b> ${APP} Please set it up before the day, so you can start your portfolio on the course.</div>
 ${button(`${ORIGIN}/app/get/`, 'Get the Wavelength app')}
-<div style="${P}">If you have any dietary or access requirements you have not already told us about, just reply to this email.</div>
+<div style="${P}">${d.needs ? `When you booked, you told us: <b style="color:#0F1E33;">${esc(d.needs)}</b>. If that changes, or you have any other dietary or access requirements, just reply to this email.` : 'If you have any dietary or access requirements, just reply to this email.'}</div>
 <div style="margin:0 0 28px 0;">We look forward to meeting you.</div>`;
-    const text = `${dear}Thank you for booking. ${paid}\n\n${title}\n${when}\nRegistration from ${i.start}, finishing at ${i.end}\n${i.venue}, ${i.address}\n\nWe will email your joining instructions and pre-course reading ${by}. If nothing has arrived by then, please check your spam or junk folder, then email ${BOOKINGS}.\n\nPlease set up the free Wavelength app before the day: ${ORIGIN}/app/get/\n\n${SIGN}`;
+    const text = `${dear}Thank you for booking. ${paid}\n\n${title}\n${when}\nRegistration from ${i.start}, finishing at ${i.end}\n${i.venue}, ${i.address}\n\nWe will email your joining instructions and pre-course reading ${by}. If nothing has arrived by then, please check your spam or junk folder, then email ${BOOKINGS}.\n\nPlease set up the free Wavelength app before the day: ${ORIGIN}/app/get/\n\n${d.needs ? `When you booked, you told us: ${d.needs}. If that changes, or you have any other` : 'If you have any'} dietary or access requirements, just reply to this email.\n\n${SIGN}`;
     return { subject, html: branded({ subject, eyebrow: 'Booking confirmed', title, name: d.name, html }), text };
   }
   if (kind === 'feedback' || kind === 'reminder') {
