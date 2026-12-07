@@ -26,6 +26,7 @@ import { permissionFor } from './admin/permissions.js';
 import { beacon } from './metrics.js';
 import { serveMedia } from './media.js';
 import { handleStripe } from './bookings.js';
+import { courseFeedbackRoute, courseCertificateRoute, courseMailSweep } from './course-delegates.js';
 import { businessRoute } from './business.js';
 import { confirmListingPage, confirmListingPost } from './verification/directory-review.js';
 //
@@ -437,8 +438,8 @@ async function adminRoute(req, env, ctx, url, p, s, who = null) {
 export default {
   async scheduled(event, env, ctx) {
     // One cron, one job (worker/cron.js): 15 5 * * * runs the daily supervisor job, the hourly Tuesday cron the newsletter,
-    // 4,14,24,34,44,54 * * * * the source monitoring.
-    runScheduled(event, env, ctx, { dailyLifecycle, scheduledNewsletter, monitorRun });
+    // 4,14,24,34,44,54 * * * * the source monitoring (minutes 24 and 54: the course emails).
+    runScheduled(event, env, ctx, { dailyLifecycle, scheduledNewsletter, monitorRun, courseMail: (e) => courseMailSweep(e) });
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -470,12 +471,15 @@ export default {
     // App links: the files that let a logbook link open the installed app (worker/app-links.js).
     if (p.startsWith('/.well-known/')) { const r = appLinkFile(p); if (r) return r; }
     // Stripe webhook (worker/bookings.js): 404 until STRIPE_WEBHOOK_SECRET is set.
-    if (p === '/api/stripe/webhook') return handleStripe(req, env);
+    if (p === '/api/stripe/webhook') return handleStripe(req, env, ctx);
     // A supervisor confirms (or disputes) that they are the person listed in an official directory, from a link sent to
     // the address the directory lists (worker/verification/directory-review.js). GET shows buttons; only POST acts.
     if (p === '/api/confirm-listing') return req.method === 'POST' ? confirmListingPost(req, env) : confirmListingPage(req, env);
     // /api/app/* also serves the store apps from their own origins (worker/native.js).
     if (p.startsWith('/api/app/')) return req.method === 'OPTIONS' ? preflight(req) : withNative(req, await handleApp(req, env, ctx));
+    // Course days (worker/course-delegates.js): a delegate's private feedback form, and certificates of attendance.
+    if (p === '/course-feedback' || p.startsWith('/course-feedback/')) return courseFeedbackRoute(req, env, ctx);
+    if (p.startsWith('/elearning/certificate/') || p === '/elearning/verify/') { const r = await courseCertificateRoute(req, env); if (r) return r; }
     // Certificate PDFs are public by code; the store apps fetch them to save or share.
     if (/^\/elearning\/certificate\/[A-Z0-9-]+\.pdf$/.test(p) && req.method === 'GET') return withNative(req, await handleAcademy(req, env, ctx));
     // Weekly Pearl email pages as Zoho imports them (worker/newsletter.js issuePage): the built page, month of sending.
@@ -589,9 +593,10 @@ async function mailTrouble(env) {
     const enq = await n("SELECT COUNT(*) AS n FROM department_enquiries WHERE emailed_at IS NULL AND email_error IS NOT NULL AND REPLACE(created_at, 'T', ' ') >= ?");
     const fac = await n("SELECT COUNT(*) AS n FROM faculty_applications WHERE emailed_at IS NULL AND email_error IS NOT NULL AND REPLACE(created_at, 'T', ' ') >= ?");
     const out = await n("SELECT COUNT(*) AS n FROM notification_log WHERE status IN ('failed', 'unknown') AND REPLACE(created_at, 'T', ' ') >= ?");
-    if (!certs && !enq && !fac && !out) return '';
+    const crs = await n("SELECT COUNT(*) AS n FROM course_mail WHERE status IN ('failed', 'unknown') AND created_at >= ?");
+    if (!certs && !enq && !fac && !out && !crs) return '';
     const s = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-    const bits = [certs && `${s(certs, 'certificate email', 'certificate emails')} (Academy: Send pending certificates)`, enq && `${s(enq, 'training enquiry', 'training enquiries')} (Training enquiries)`, fac && `${s(fac, 'faculty application', 'faculty applications')} (Faculty applications)`, out && `${s(out, 'notification', 'notifications')} (Supervisor verification, System)`].filter(Boolean);
+    const bits = [certs && `${s(certs, 'certificate email', 'certificate emails')} (Academy: Send pending certificates)`, enq && `${s(enq, 'training enquiry', 'training enquiries')} (Training enquiries)`, fac && `${s(fac, 'faculty application', 'faculty applications')} (Faculty applications)`, out && `${s(out, 'notification', 'notifications')} (Supervisor verification, System)`, crs && `${s(crs, 'course email', 'course emails')} (Business, Courses: Delegates)`].filter(Boolean);
     return `<p class="sv-banner sv-warn" role="status" style="font-weight:600">Some emails did not go out in the last 7 days: ${bits.join('; ')}. Check the email provider (ZeptoMail credit and log), then resend from the pages named.</p>`;
   } catch { return ''; }
 }

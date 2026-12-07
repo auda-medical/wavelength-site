@@ -11,9 +11,13 @@
 //   4,14,24,34,44,54 * * * *  source-monitor: monitorRun (worker/monitor/run.js). Every ten minutes, one due source
 //                each time (144 chances a day for about 40 sources, room for retries and missed runs), so every monitored source is checked once a day within the free
 //                plan's 10 ms CPU per invocation.
+//                Minutes 24 and 54 of that cron run course-mail instead (courseMailSweep, worker/course-delegates.js:
+//                feedback links after a course, retries), so no new cron trigger is needed and each invocation still
+//                does one job. 96 chances a day remain for the sources.
 export const DAILY_CRON = '15 5 * * *';
 export const NEWSLETTER_CRONS = Object.freeze(['30 6-17 * * TUE']);
 export const MONITOR_CRON = '4,14,24,34,44,54 * * * *';
+export const COURSE_MAIL_MINUTES = Object.freeze([24, 54]);
 
 // The cron string as Cloudflare hands it back, compared without regard to case or spacing (TUE, Tue, tue).
 const cronKey = (c) => (typeof c === 'string' ? c.trim().replace(/\s+/g, ' ').toUpperCase() : '');
@@ -27,11 +31,12 @@ export function jobFor(cron) {
 // jobs: { dailyLifecycle, scheduledNewsletter, monitorRun }, passed in so tests can count the calls.
 export function runScheduled(event, env, ctx, jobs) {
   const cron = event && event.cron;
-  const job = jobFor(cron);
+  let job = jobFor(cron);
+  if (job === 'source-monitor' && jobs.courseMail && event.scheduledTime && COURSE_MAIL_MINUTES.includes(new Date(event.scheduledTime).getUTCMinutes())) job = 'course-mail';
   if (!job) { console.warn('scheduled: no job for cron', cron); return null; }
   if (!env.DB) return null;
   if (job === 'source-monitor' && !jobs.monitorRun) return null;
-  const run = job === 'supervisor-daily' ? jobs.dailyLifecycle : job === 'newsletter' ? jobs.scheduledNewsletter : (e) => jobs.monitorRun(e, ctx, { trigger: 'cron' });
+  const run = job === 'supervisor-daily' ? jobs.dailyLifecycle : job === 'newsletter' ? jobs.scheduledNewsletter : job === 'course-mail' ? jobs.courseMail : (e) => jobs.monitorRun(e, ctx, { trigger: 'cron' });
   ctx.waitUntil(Promise.resolve().then(() => run(env)).catch((e) => console.warn(job, e && e.message)));
   return job;
 }

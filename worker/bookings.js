@@ -2,10 +2,12 @@
 //   POST /api/stripe/webhook   Stripe events, verified with STRIPE_WEBHOOK_SECRET. Off (404) until the owner adds that
 //                              secret in Cloudflare and creates the webhook endpoint in Stripe: both need approval.
 //   Admin (worker/business.js) records manual and invoice bookings, refunds, cancellations and attendance.
-// No names or emails are stored: the customer record stays in Stripe or on the invoice. Amounts are integers in pence.
+// No names or emails in the bookings table. Since December 2026 a paid place also saves the delegate's name and email in
+// course_delegates and sends their confirmation (worker/course-delegates.js). Amounts are integers in pence.
 // Idempotent: each Stripe event id is processed once (stripe_events), and a Checkout Session maps to one booking
 // (UNIQUE stripe_session), so a repeated or replayed webhook never double-counts revenue.
 import SITE from './site-data.json';
+import { recordDelegate, deliver } from './course-delegates.js';
 
 const enc = new TextEncoder();
 const TOLERANCE = 300; // seconds, as Stripe recommends
@@ -49,17 +51,21 @@ export async function verifyStripe(secret, header, raw, now = Date.now()) {
 // For tests and tools: a header Stripe would send for this body.
 export async function signStripe(secret, raw, t = Math.floor(Date.now() / 1000)) { return `t=${t},v1=${await hmacHex(secret, `${t}.${raw}`)}`; }
 
-// Which course date a Checkout Session paid for: by Payment Link id (stripePaymentLink in data/courses.json), otherwise
-// only when exactly one date with a Stripe link has that price. Unmatched sessions are recorded unassigned for the
+// Which course date a Checkout Session paid for: by Payment Link id (stripePaymentLink in data/courses.json), by the
+// course_slug and course_date the Payment Link carries as metadata, otherwise only when exactly one date with a Stripe
+// link has that price, and not when the session names a different Payment Link from that date's own. Unmatched sessions are recorded unassigned for the
 // owner to assign; nothing is guessed beyond that.
 export function courseFor(session, courses = SITE.courses || []) {
   const dates = courses.flatMap((c) => (c.dates || []).map((d) => ({ slug: c.slug, ...d })));
   const link = session.payment_link || '';
   const byLink = link && dates.find((d) => d.stripePaymentLink && d.stripePaymentLink === link);
   if (byLink) return { slug: byLink.slug, date: byLink.date, how: 'payment_link' };
+  const md = session.metadata || {};
+  const byMeta = md.course_slug && md.course_date && dates.find((d) => d.slug === md.course_slug && d.date === md.course_date);
+  if (byMeta) return { slug: byMeta.slug, date: byMeta.date, how: 'metadata' };
   const paidBefore = (session.amount_total || 0) + ((session.total_details && session.total_details.amount_discount) || 0);
   const priced = dates.filter((d) => d.stripeLink && d.price != null && Math.round(d.price * 100) === paidBefore);
-  if (priced.length === 1) return { slug: priced[0].slug, date: priced[0].date, how: 'price' };
+  if (priced.length === 1 && !(link && priced[0].stripePaymentLink)) return { slug: priced[0].slug, date: priced[0].date, how: 'price' };
   return { slug: '', date: '', how: 'unassigned' };
 }
 export const campaignOf = (ref) => String(ref || '').replace(/^wl[-_]/, '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 60);
@@ -78,7 +84,7 @@ async function onSession(env, s, paid, live = true) {
   return paid ? 'paid' : 'pending';
 }
 
-export async function handleStripe(req, env) {
+export async function handleStripe(req, env, ctx) {
   const secret = env.STRIPE_WEBHOOK_SECRET;
   if (!secret) return new Response('Not found', { status: 404 });
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
@@ -107,6 +113,13 @@ export async function handleStripe(req, env) {
       await env.DB.prepare("UPDATE bookings SET refund_pence = ?, status = ?, refunded_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").bind(refunded, refunded >= b.gross_pence ? 'refunded' : 'part_refunded', b.id).run();
       outcome = 'refund';
     } else outcome = 'refund_unmatched';
+  }
+  // A paid place: the delegate and their confirmation email. A failure here never loses the booking or the event.
+  if (outcome === 'paid' && live) {
+    try {
+      const mail = await recordDelegate(env, o, courseFor(o));
+      if (mail) { const job = deliver(env, mail); if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job; }
+    } catch (e) { console.warn('course delegate', e && e.message); }
   }
   await env.DB.prepare('INSERT OR IGNORE INTO stripe_events (id, type, outcome) VALUES (?, ?, ?)').bind(String(evt.id), String(evt.type).slice(0, 80), outcome).run();
   return Response.json({ received: true, outcome });

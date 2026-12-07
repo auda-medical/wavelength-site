@@ -10,7 +10,7 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash",
-    "run_worker_first": ["/volunteer", "/volunteer/*", "/admin", "/admin/*", "/elearning/*", "/api/*", "/media/*", "/.well-known/*"]
+    "run_worker_first": ["/volunteer", "/volunteer/*", "/admin", "/admin/*", "/elearning/*", "/course-feedback", "/course-feedback/*", "/api/*", "/media/*", "/.well-known/*"]
   },
   "vars": { "NEWSLETTER_REQUIRED": "false", "MAIL_FROM": "academy@thewavelength.co.uk", "MAIL_FROM_NAME": "Wavelength Academy", "MAIL_REPLY_TO": "hello@thewavelength.co.uk", "ZEPTOMAIL_API": "https://cpaas.zoho.eu/v1.1/email", "IMAGE_SHARE": "true", "CLIP_SHARE": "true", "SUPERVISOR_APPLY": "true", "SUPERVISOR_APPROVAL_REQUIRED": "false", "SUPERVISOR_SEARCH": "true", "APP_MIN_VERSION": "", "APP_RECOMMENDED_VERSION": "", "PUSH_NOTIFY": "true", "EMAIL_DOMAIN_CHECK": "on", "MEDIA_BACKUP": "false" },
   // Rate limits for sign-in and supervisor search (DPIA Amendment 2 condition; owner, 20 Oct 2026): Cloudflare's rate-limiting

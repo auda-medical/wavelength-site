@@ -23,7 +23,7 @@ test('every dashboard tab and export is declared, and nothing declared is stale'
 test('every dashboard form action is declared on every tab, with business.edit', () => {
   const found = new Set();
   for (const re of [/\ba === '([a-z_]+)'/g, /\baction === '([a-z_]+)'/g, /name="action" value="([a-z_]+)"/g, /hidden\('action', '([a-z_]+)'\)/g]) {
-    for (const f of ['business.js', 'bookings.js']) for (const m of src(f).matchAll(re)) found.add(m[1]);
+    for (const f of ['business.js', 'bookings.js', 'course-delegates.js']) for (const m of src(f).matchAll(re)) found.add(m[1]);
   }
   assert.ok(found.size >= 10, `found ${found.size}`);
   for (const t of BUSINESS_TABS) {

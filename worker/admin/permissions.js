@@ -137,7 +137,7 @@ export const POST_ROUTES = {
 // (worker/business.js post, worker/bookings.js bookingAdminPost) needs business.edit, on whichever tab it is posted.
 export const BUSINESS_TABS = ['', 'website', 'logbook', 'supervision', 'courses', 'training', 'finance', 'time', 'marketing', 'opportunities', 'monthly', 'settings'];
 export const BUSINESS_EXPORTS = ['metrics', 'bookings', 'ledger', 'time', 'opportunities', 'training', 'pnl', 'monthly'];
-const BUSINESS_ACTIONS = Object.fromEntries(['stage', 'ledger_add', 'ledger_void', 'time_add', 'time_void', 'settings', 'opp_add', 'opp_update', 'opp_seed', 'booking_add', 'booking_update'].map((a) => [a, 'business.edit']));
+const BUSINESS_ACTIONS = Object.fromEntries(['stage', 'ledger_add', 'ledger_void', 'time_add', 'time_void', 'settings', 'opp_add', 'opp_update', 'opp_seed', 'booking_add', 'booking_update', 'delegate_add', 'delegate_update', 'delegate_send'].map((a) => [a, 'business.edit']));
 for (const tab of BUSINESS_TABS) {
   const p = `/admin/business/${tab ? tab + '/' : ''}`;
   GET_ROUTES[p] = 'business.view';

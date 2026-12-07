@@ -9,7 +9,8 @@
     "seoDescription": "One-day Core POCUS course (Level 1 content) mapped to the RCEM curriculum: eFAST, AAA, echo in life support and vascular access. FAMUS-accredited instructors, RCEM-approved supervisors, one instructor to every four or five delegates.",
     "duration": "1 day",
     "hours": "09:00 to 17:00",
-    "cpd": null,
+    "cpd": "6 hours",
+    "cpdHours": 6,
     "prerequisites": "None. The course starts from first principles, so no previous ultrasound experience is needed.",
     "price": null,
     "audience": [
@@ -19,7 +20,7 @@
       "Consultants and SAS doctors refreshing or formalising their skills"
     ],
     "overview": [
-      "This course gives you the knowledge and the hands-on time to start scanning with confidence. Each module follows the same pattern: a short, focused talk, live demonstration, then supervised scanning on healthy models and simulators.",
+      "This course gives you the knowledge and the hands-on time to start scanning with confidence. Each module follows the same pattern: a short, focused talk, live demonstration, then supervised scanning on healthy volunteers and phantoms.",
       "The content maps to the core emergency point-of-care ultrasound applications in the RCEM curriculum. Senior FAMUS-accredited instructors and RCEM-approved ultrasound supervisors teach every station, with one instructor to every four or five delegates. You leave with a certificate, a rugged Wavelength USB drive built for ultrasound machines, and a clear plan for collecting supervised scans and gaining sign-off in your own department."
     ],
     "modules": [
@@ -55,11 +56,11 @@
       },
       {
         "time": "09:00",
-        "item": "Welcome. Physics, knobology and image optimisation"
+        "item": "Welcome, and a short talk on knobology"
       },
       {
-        "time": "09:45",
-        "item": "Hands-on: probe handling and image optimisation"
+        "time": "09:20",
+        "item": "Hands-on: machine controls, probe handling and image optimisation"
       },
       {
         "time": "10:15",
@@ -91,15 +92,19 @@
       },
       {
         "time": "15:45",
+        "item": "Bonus learning: compression ultrasound for deep vein thrombosis"
+      },
+      {
+        "time": "16:10",
         "item": "Open scanning: practise any application with faculty"
       },
       {
-        "time": "16:30",
-        "item": "Governance, logbooks and the sign-off pathway. Questions"
+        "time": "16:35",
+        "item": "Quiz, then logbooks, governance and the sign-off pathway"
       },
       {
         "time": "17:00",
-        "item": "Close and certificates"
+        "item": "Close"
       }
     ],
     "curriculum": [
@@ -128,7 +133,7 @@
       "Rugged Wavelength USB drive to keep, built to plug into ultrasound machines: loaded with the course files and logbook templates, with space to export anonymised teaching images for your logbook in line with your trust's policy",
       "Teaching from FAMUS-accredited instructors and RCEM-approved supervisors",
       "One instructor to every four or five delegates at each scanning station",
-      "Healthy volunteer models, simulators and vascular phantoms",
+      "Healthy volunteer models and vascular phantoms",
       "Pre-course reading pack",
       "Certificate of attendance",
       "Lunch and refreshments"
@@ -148,7 +153,7 @@
       },
       {
         "q": "Who teaches the course?",
-        "a": "Senior emergency medicine consultants who are FAMUS-accredited instructors and RCEM-approved ultrasound supervisors, led by the Course Director, Dr Firas Abou-Auda, who has scanned since 2008 and taught ultrasound courses since 2010. We confirm the faculty for your date in your joining instructions."
+        "a": "Senior emergency medicine consultants who are FAMUS-accredited instructors and RCEM-approved ultrasound supervisors, led by the Course Director, Dr Firas Abou-Auda, who has scanned since 2008 and taught ultrasound courses since 2010."
       },
       {
         "q": "Can I use my study leave budget?",
@@ -168,6 +173,7 @@
         "places": 25,
         "price": 375,
         "stripeLink": "https://book.stripe.com/cNi00i9qybB8gBt4vscs800",
+        "stripePaymentLink": "plink_1UMBqkCkq8SvrZXBPZy3lGaL",
         "street": "Darenth Wood Road",
         "postcode": "DA2 8DA"
       }

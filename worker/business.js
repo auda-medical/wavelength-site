@@ -9,6 +9,7 @@ import * as D from './business-data.js';
 import { columns, bars } from './charts.js';
 import { rollup } from './metrics.js';
 import { bookingAdminPost, pence, STATUSES } from './bookings.js';
+import { delegatesAdminHtml, delegateAdminPost } from './course-delegates.js';
 import FORM from './department-form.json';
 import OPPORTUNITIES from '../data/opportunities.json';
 import { pathwayReport } from './verification/pathways.js';
@@ -260,6 +261,7 @@ async function coursesPage(env, url, msg) {
     <button class="btn btn-teal small" type="submit">Record booking</button></form>
   <h3>Bookings</h3>${table(['Course', 'Source', 'Status', 'r:Places', 'r:Paid', 'r:Refund', 'r:Fee', 'Campaign', 'Edit'], bookings.slice(0, 300).map((b) => [`${esc(b.course_slug || 'Unassigned')}<br><span class="biz-note">${esc(b.course_date || '')}${b.note ? ' · ' + esc(b.note) : ''}</span>`, esc(b.source), esc(b.status), b.places, money(b.gross_pence), money(b.refund_pence), `${money(b.fee_pence)}${b.fee_estimated ? ' <span class="biz-note">est.</span>' : ''}`, esc(b.campaign),
     `<form class="biz-i" method="post"><input type="hidden" name="action" value="booking_update"><input type="hidden" name="id" value="${b.id}"><select name="course" aria-label="Course date">${opts(dateOpts, `${b.course_slug}@${b.course_date}`)}${b.course_slug ? '' : '<option value="" selected>Unassigned</option>'}</select><select name="status" aria-label="Status">${opts(STATUSES.map((s) => [s, s]), b.status)}</select><input name="refund" aria-label="Refund in pounds" placeholder="Refund £" value="${b.refund_pence ? (b.refund_pence / 100).toFixed(2) : ''}"><input name="fee" aria-label="Fee in pounds" placeholder="Fee £" value="${b.fee_pence != null && !b.fee_estimated ? (b.fee_pence / 100).toFixed(2) : ''}"><select name="attended" aria-label="Attendance"><option value=""${b.attended == null ? ' selected' : ''}>Attendance?</option><option value="1"${b.attended === 1 ? ' selected' : ''}>Attended</option><option value="0"${b.attended === 0 ? ' selected' : ''}>Did not attend</option></select><button class="btn btn-ghost small" type="submit">Save</button></form>`]), { empty: 'No bookings recorded yet.' })}
+  ${await delegatesAdminHtml(env, dateOpts)}
   <p><a class="text-link" href="/admin/business/export/bookings.csv">Download bookings (CSV)</a></p>
   <p class="biz-note">Stripe webhook: ${env.STRIPE_WEBHOOK_SECRET ? 'on' : 'off (no STRIPE_WEBHOOK_SECRET). See docs/commercial-2026/10-deployment-approval.md'}. Stripe test-mode bookings received (kept for checking the set-up, never counted): ${await D.testBookings(env, rd)}.</p>`;
 }
@@ -446,6 +448,7 @@ async function settingsPage(env, url, msg) {
 async function post(env, tab, f) {
   const a = String(f.get('action') || '');
   if (a.startsWith('booking_')) return bookingAdminPost(env, f);
+  if (a.startsWith('delegate_')) return delegateAdminPost(env, f);
   const rd = await D.ready(env);
   if (a === 'stage' && rd.enquiries14) {
     const id = Number(f.get('id')), stage = D.STAGES.some(([k]) => k === f.get('stage')) ? f.get('stage') : null;
