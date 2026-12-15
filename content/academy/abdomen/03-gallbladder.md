@@ -14,7 +14,7 @@ minutes: 14
 
 ## What to look for
 
-- **Stones:** bright, curved echoes with a black shadow behind them, which move when the patient rolls.
+- **Stones:** bright, curved echoes with a black shadow behind them, which move when the patient rolls. The Pearl [Gallstones: roll the patient](/learn/gallstones-ultrasound/) shows how to tell a stone from a polyp.
 - **Wall thickness:** measure the anterior wall. Normal is under 3 mm.
 - **Pericholecystic fluid:** a thin black rim around the gallbladder.
 - **Sonographic Murphy's sign:** maximal tenderness when you press directly over the gallbladder with the probe.

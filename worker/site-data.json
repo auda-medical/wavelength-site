@@ -284,6 +284,8 @@
   "/learn/gallbladder-ultrasound/test/",
   "/learn/gallbladder-wall-thickening-ultrasound/",
   "/learn/gallbladder-wall-thickening-ultrasound/test/",
+  "/learn/gallstones-ultrasound/",
+  "/learn/gallstones-ultrasound/test/",
   "/learn/gastric-pocus/",
   "/learn/gastric-pocus/test/",
   "/learn/greater-occipital-nerve-block/",
@@ -495,7 +497,7 @@
   "/zh/app/",
   "/zh/contact/"
  ],
- "reviewUrl": "https://share.google/WkvJDmb6F67PmYOIP",
+ "reviewUrl": "https://g.page/r/CSVyDGezwAGjEBM/review",
  "pearls": [
   {
    "slug": "aaa-ultrasound",
@@ -692,6 +694,10 @@
   {
    "slug": "gallbladder-wall-thickening-ultrasound",
    "title": "Gallbladder wall: thick does not equal cholecystitis"
+  },
+  {
+   "slug": "gallstones-ultrasound",
+   "title": "Gallstones: roll the patient"
   },
   {
    "slug": "gastric-pocus",
