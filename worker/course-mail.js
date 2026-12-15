@@ -105,7 +105,7 @@ ${button(link, 'Give feedback and get my certificate')}
     const rows = [['Name on certificate', esc(d.cert_name)], ['Course', `${esc(title)}<br>${esc(when)}`], ...(d.cpd_hours ? [['CPD', hoursText(d.cpd_hours)]] : []), ['Certificate number', esc(d.cert_code)]];
     const html = `<div style="margin:0 0 26px 0;">Thank you for your feedback. Your certificate of attendance is attached as a PDF, ready for your portfolio.</div>
 ${cardBox(rows)}
-${button(view, 'View your certificate online')}
+${button(view, 'View and download your certificate')}
 ${review ? `<div style="${P}"><b style="color:#0F1E33;">Would you leave us a Google review?</b> An honest line or two helps other clinicians choose a course. <a href="${esc(review)}" style="${A}">Review Wavelength on Google</a></div>` : ''}
 <div style="${P}"><b style="color:#0F1E33;">Log every scan in the Wavelength app,</b> starting with your next shift. ${APP} <a href="${ORIGIN}/app/get/" style="${A}">Get the Wavelength app</a></div>
 <div style="margin:0 0 28px 0;">Keep scanning, and keep in touch.</div>`;

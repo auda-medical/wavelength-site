@@ -2609,7 +2609,7 @@ fs.writeFileSync(path.join(DIST, '404.html'), notFound);
 fs.writeFileSync(path.join(ROOT, 'worker/site-data.json'), JSON.stringify({
   paths: Object.keys(pages).filter((p) => !p.startsWith('/admin/') && !p.startsWith('/volunteer/') && !p.startsWith('/email/') && p !== '/course-feedback/').sort(),
   // The Google Business Profile, for the thank-you after a delegate's feedback (worker/course-mail.js).
-  reviewUrl: (site.reviews && site.reviews.url) || '',
+  reviewUrl: (site.reviews && (site.reviews.writeUrl || site.reviews.url)) || '', // writeUrl opens Google's review box directly (15 Dec 2026)
   // Pearl titles for the weekly summary email (worker/weekly-summary.js).
   pearls: posts.filter((p) => p.draft !== true).map((p) => ({ slug: p.slug, title: p.title })).sort((a, b) => a.slug.localeCompare(b.slug)),
   courses: courses.map((c) => ({ slug: c.slug, title: c.title, status: c.status || 'open', price: c.price ?? null, registration: ((c.programme || [])[0] || {}).time || '', end: ((c.programme || []).slice(-1)[0] || {}).time || '', cpdHours: c.cpdHours ?? null, sessions: (c.modules || []).map((m) => m.name), dates: (c.dates || []).map((d) => ({ date: d.date, venue: d.venue || '', city: d.city || '', address: [d.street, d.city, d.postcode].filter(Boolean).join(', '), capacity: d.capacity ?? null, price: d.price ?? c.price ?? null, stripeLink: d.stripeLink || '', stripePaymentLink: d.stripePaymentLink || '' })) })),

@@ -78,7 +78,8 @@ text('Wavelength', f.sans, 8.5, 96, 51, C.slate);
 text('Verify this certificate', f.sansSemi, 8.5, W - 96, 84, C.tealInk, { align: 'right' });
 text('thewavelength.co.uk/elearning/verify/', f.sans, 8.5, W - 96, 71, C.slate, { align: 'right' });
 text(COURSE ? 'One CPD credit equals one hour. This certificate records attendance. It does not confirm competence to scan independently,' : 'Self-directed learning. One CPD credit equals one hour. This certificate records completion of e-learning. It does not confirm competence to scan independently,', f.sans, 6.6, cx, 40, C.slate, { align: 'center' });
-text('which needs supervised practice and sign-off in your department. Wavelength is a trading name of Auda Medical Ltd, registered in England and Wales, company 08487817.', f.sans, 6.6, cx, 31.5, C.slate, { align: 'center' });
+// 15 Dec 2026, owner: course certificates carry no company line (course certificates normally do not; the verify page and the emails do).
+text(COURSE ? 'which needs supervised practice and sign-off in your department.' : 'which needs supervised practice and sign-off in your department. Wavelength is a trading name of Auda Medical Ltd, registered in England and Wales, company 08487817.', f.sans, 6.6, cx, 31.5, C.slate, { align: 'center' });
 
 // Where the personal details go
 const slots = {
