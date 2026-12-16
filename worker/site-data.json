@@ -314,6 +314,8 @@
   "/learn/ivc-ultrasound/test/",
   "/learn/knee-effusion-ultrasound/",
   "/learn/knee-effusion-ultrasound/test/",
+  "/learn/left-ventricular-function-ultrasound/",
+  "/learn/left-ventricular-function-ultrasound/test/",
   "/learn/lens-dislocation-ultrasound/",
   "/learn/lens-dislocation-ultrasound/test/",
   "/learn/liver-abscess-ultrasound/",
@@ -758,6 +760,10 @@
   {
    "slug": "knee-effusion-ultrasound",
    "title": "Hot knee: find the suprapatellar recess"
+  },
+  {
+   "slug": "left-ventricular-function-ultrasound",
+   "title": "LV function: eyeball it in two views"
   },
   {
    "slug": "lens-dislocation-ultrasound",

@@ -15,6 +15,8 @@ Watch the LV in at least two views. Look at three things:
 
 A hyperdynamic LV nearly closes in systole, often with the papillary muscles touching. It suggests low preload or low systemic resistance, such as sepsis or bleeding. A severely impaired LV barely changes size and its walls barely thicken.
 
+Start in the parasternal long axis and confirm in a second view before you call it, because one off-axis view can mislead. The Pearl [LV function: eyeball it in two views](/learn/left-ventricular-function-ultrasound/) walks the estimate.
+
 ## E-point septal separation (EPSS)
 
 EPSS gives you one objective number. In a strong heart, the anterior mitral leaflet swings open in early diastole almost to the septum. In a weak, dilated heart, it falls short.
