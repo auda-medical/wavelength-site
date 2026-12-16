@@ -199,6 +199,8 @@
   "/learn/achilles-tendon-rupture-ultrasound/test/",
   "/learn/achilles-xanthoma-ultrasound/",
   "/learn/achilles-xanthoma-ultrasound/test/",
+  "/learn/acute-kidney-injury-ultrasound/",
+  "/learn/acute-kidney-injury-ultrasound/test/",
   "/learn/adnexal-ring-corpus-luteum-ectopic-ultrasound/",
   "/learn/adnexal-ring-corpus-luteum-ectopic-ultrasound/test/",
   "/learn/ankle-effusion-ultrasound/",
@@ -528,6 +530,10 @@
   {
    "slug": "achilles-xanthoma-ultrasound",
    "title": "Achilles lump: xanthoma or tear?"
+  },
+  {
+   "slug": "acute-kidney-injury-ultrasound",
+   "title": "Kidneys in AKI: blocked, small or bright?"
   },
   {
    "slug": "adnexal-ring-corpus-luteum-ectopic-ultrasound",

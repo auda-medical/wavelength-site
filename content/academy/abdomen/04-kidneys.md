@@ -68,6 +68,10 @@ Hydronephrosis in a patient with fever, rigors or low blood pressure is an obstr
 
 > **The aha** Not all hydronephrosis is clean fluid. Echoes that move and settle are real.
 
+## Acute kidney injury: blocked, small or bright?
+
+In a new kidney injury, scan both kidneys and then the bladder. Both kidneys dilated with a full bladder means outflow obstruction: catheterise and rescan. Short kidneys with a thin cortex brighter than the liver suggest long-standing disease. Early obstruction, or a very dry patient, may show little dilatation, so a normal scan does not exclude it. The Pearl [Kidneys in AKI: blocked, small or bright?](/learn/acute-kidney-injury-ultrasound/) walks the scan.
+
 ## Red flags
 
 - **Over 50 with first-time renal colic:** scan the aorta.
