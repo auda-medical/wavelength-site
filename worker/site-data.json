@@ -296,6 +296,8 @@
   "/learn/hip-effusion-ultrasound/test/",
   "/learn/hydrocele-scrotal-fluid-ultrasound/",
   "/learn/hydrocele-scrotal-fluid-ultrasound/test/",
+  "/learn/hydronephrosis-pregnancy-ultrasound/",
+  "/learn/hydronephrosis-pregnancy-ultrasound/test/",
   "/learn/hydronephrosis-ultrasound/",
   "/learn/hydronephrosis-ultrasound/test/",
   "/learn/inguinal-femoral-hernia-ultrasound/",
@@ -718,6 +720,10 @@
   {
    "slug": "hydrocele-scrotal-fluid-ultrasound",
    "title": "Scrotal fluid: clear or complex?"
+  },
+  {
+   "slug": "hydronephrosis-pregnancy-ultrasound",
+   "title": "Hydronephrosis in pregnancy: normal or blocked?"
   },
   {
    "slug": "hydronephrosis-ultrasound",

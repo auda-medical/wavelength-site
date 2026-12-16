@@ -28,6 +28,10 @@ In suspected renal colic, ultrasound looks for hydronephrosis, checks the bladde
 
 > **The aha** Hydronephrosis connects. Cysts do not.
 
+## Pregnancy: normal or blocked?
+
+Most pregnant women have some dilatation, the right side more than the left, because the uterus presses on the ureter where it crosses the pelvic brim. Tilt her onto her left side to scan. Mild right-sided dilatation with a jet from each side is usually pregnancy. Fever with any dilatation, severe or left-only dilatation, or no jet even lying on the other side needs urgent review. The Pearl [Hydronephrosis in pregnancy: normal or blocked?](/learn/hydronephrosis-pregnancy-ultrasound/) walks the scan.
+
 ## Ureteric jets
 
 1. With a reasonably full bladder, scan transversely above the pubis, angled to the bladder base.
