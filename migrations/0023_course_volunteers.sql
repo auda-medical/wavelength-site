@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS course_volunteers (
   course_title TEXT NOT NULL DEFAULT '',
   venue TEXT NOT NULL DEFAULT '',
   name TEXT NOT NULL DEFAULT '',
+  first_name TEXT NOT NULL DEFAULT '',
   email TEXT NOT NULL,
   phone TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT '',
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS course_volunteers (
 CREATE INDEX IF NOT EXISTS course_volunteers_course ON course_volunteers (course_date, course_slug, status);
 
 -- How many volunteers a course date needs. No row: the default in worker/course-volunteers.js.
+-- first_name: for "Dear Sarah" in the volunteer's emails (from the form; the first word of the name when added by hand).
 -- notes: "Anything you would like us to know in advance", copied from the sign-up or typed by an administrator.
 
 -- Dietary and access requirements a volunteer tells us (owner, 17 Dec 2026). Kept apart from course_volunteers because they

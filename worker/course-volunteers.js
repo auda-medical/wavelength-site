@@ -120,8 +120,8 @@ export async function recordSignup(env, signupId, d, keys, now = Date.now()) {
   const rows = [];
   if (ready) {
     for (const k of keys) {
-      const r = await env.DB.prepare("INSERT OR IGNORE INTO course_volunteers (signup_id, course_slug, course_date, course_title, venue, name, email, phone, role, notes, source) VALUES (?,?,?,?,?,?,?,?,?,?,'form')")
-        .bind(signupId, k.slug, k.date, k.info.title, k.info.venue, name, d.email, d.phone, clip(role, 300), d.notes || '').run();
+      const r = await env.DB.prepare("INSERT OR IGNORE INTO course_volunteers (signup_id, course_slug, course_date, course_title, venue, name, first_name, email, phone, role, notes, source) VALUES (?,?,?,?,?,?,?,?,?,?,?,'form')")
+        .bind(signupId, k.slug, k.date, k.info.title, k.info.venue, name, d.first || '', d.email, d.phone, clip(role, 300), d.notes || '').run();
       const existing = !(r.meta && r.meta.changes);
       const row = await env.DB.prepare('SELECT id, status FROM course_volunteers WHERE course_slug = ? AND course_date = ? AND email = ?').bind(k.slug, k.date, d.email).first();
       // Signing up again for the same date: what they tell us now replaces what they told us before.
@@ -150,10 +150,14 @@ export async function recordSignup(env, signupId, d, keys, now = Date.now()) {
 // ---------- Emails to the volunteer ----------
 const people = (n) => `${n} ${n === 1 ? 'volunteer' : 'volunteers'}`;
 // v: the course_volunteers row. o: { link, dates (the receipt: every date this sign-up asked for) }.
+// "Dear Sarah": the first name from the form, else the first word of the name, else "volunteer" (owner, 17 Dec 2026).
+export const firstName = (v) => clip(v.first_name, 80) || String(v.name || '').trim().split(/\s+/)[0] || 'volunteer';
+
 export function composeVolunteer(v, kind, { link = '', dates = [] } = {}) {
   const title = v.course_title, when = v.course_date ? longDate(v.course_date) : '';
-  const dear = `Dear ${v.name || 'volunteer'},\n\n`;
-  const wrap = (subject, eyebrow, heading, html, text) => ({ subject, html: branded({ subject, eyebrow, title: heading, name: v.name || 'volunteer', html, why: WHY }), text: `${dear}${text}\n\n${SIGN}` });
+  const first = firstName(v);
+  const dear = `Dear ${first},\n\n`;
+  const wrap = (subject, eyebrow, heading, html, text) => ({ subject, html: branded({ subject, eyebrow, title: heading, name: first, html, why: WHY, contact: 'Questions' }), text: `${dear}${text}\n\n${SIGN}` });
   if (kind === 'received') {
     const list = dates.length ? dates : [{ course_title: title, course_date: v.course_date, venue: v.venue }];
     const lines = list.map((x) => `${x.course_title}, ${longDate(x.course_date)}${x.venue ? `, ${x.venue}` : ''}`);
@@ -322,7 +326,7 @@ const CHAPERONE = [['offered', 'Yes'], ['not_offered', 'No'], ['not_sure', 'I am
 const AGAIN = [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']];
 const OPT = ' <span class="hint">Optional</span>';
 const rate = ([name, label, low, high], v) => `<fieldset class="rate"><legend>${esc(label)}</legend><div class="rate-row">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="${name}" value="${n}"${String(v[name]) === String(n) ? ' checked' : ''} required><span>${n}</span></label>`).join('')}</div><p class="rate-key"><span>1: ${low}</span><span>5: ${high}</span></p></fieldset>`;
-const choose = (name, legend, opts, v) => `<fieldset class="rate"><legend>${esc(legend)}</legend><div class="rate-row">${opts.map(([k, l]) => `<label style="width:auto;padding:0 14px"><input type="radio" name="${name}" value="${k}"${v[name] === k ? ' checked' : ''} required><span>${esc(l)}</span></label>`).join('')}</div></fieldset>`;
+const choose = (name, legend, opts, v) => `<fieldset class="rate"><legend>${esc(legend)}</legend><div class="rate-row rate-words">${opts.map(([k, l]) => `<label><input type="radio" name="${name}" value="${k}"${v[name] === k ? ' checked' : ''} required><span>${esc(l)}</span></label>`).join('')}</div></fieldset>`;
 function formHtml(v, x, error) {
   return `<form class="form course-feedback" method="post">
   ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
@@ -486,7 +490,7 @@ export async function volunteerAdminPost(env, f, now = Date.now()) {
     if (!i || !name || !EMAIL.test(email)) return 'Choose a course date and enter a name and an email address.';
     const status = ['requested', 'confirmed', 'reserve'].includes(f.get('status')) ? f.get('status') : 'confirmed';
     if (await env.DB.prepare('SELECT id FROM course_volunteers WHERE course_slug = ? AND course_date = ? AND email = ?').bind(k[0], k[1], email).first()) return 'That email address is already a volunteer on this date.';
-    const r = await env.DB.prepare("INSERT INTO course_volunteers (course_slug, course_date, course_title, venue, name, email, phone, role, notes, source) VALUES (?,?,?,?,?,?,?,?,?,'manual')").bind(k[0], k[1], i.title, i.venue, name, email, clip(f.get('phone'), 40), clip(f.get('role'), 300), para(f.get('notes'), 1000)).run();
+    const r = await env.DB.prepare("INSERT INTO course_volunteers (course_slug, course_date, course_title, venue, name, first_name, email, phone, role, notes, source) VALUES (?,?,?,?,?,?,?,?,?,?,'manual')").bind(k[0], k[1], i.title, i.venue, name, name.split(/\s+/)[0], email, clip(f.get('phone'), 40), clip(f.get('role'), 300), para(f.get('notes'), 1000)).run();
     const id = r.meta.last_row_id;
     const needs = clip(f.get('needs'), 500);
     if (needs) await saveNeeds(env, id, needs);

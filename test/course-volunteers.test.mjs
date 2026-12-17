@@ -9,7 +9,7 @@ import worker from '../worker/index.js';
 import { hashPassword } from '../worker/app-util.js';
 import { MONITOR_CRON } from '../worker/cron.js';
 import { courseMailSweep, comingHtml, feedbackPath } from '../worker/course-delegates.js';
-import { volunteerSweep, volunteerFeedbackPath, volunteerFeedbackRoute, volunteerAdminPost, courseVolunteersHtml, readVolunteerFeedback, composeVolunteer, courseKey, arrival, shortfall, DEFAULT_PLACES, CERT_TITLE } from '../worker/course-volunteers.js';
+import { volunteerSweep, volunteerFeedbackPath, volunteerFeedbackRoute, volunteerAdminPost, courseVolunteersHtml, readVolunteerFeedback, composeVolunteer, courseKey, arrival, shortfall, firstName, DEFAULT_PLACES, CERT_TITLE } from '../worker/course-volunteers.js';
 import { render } from '../worker/notify.js';
 import SITE from '../worker/site-data.json'; // the Worker's own copy (test/helpers/loader.mjs)
 
@@ -83,7 +83,11 @@ test('choosing a course date saves a request, emails the volunteer a receipt and
   const m = t.out[0];
   assert.equal(m.to[0].email_address.address, 'vera@example.com');
   assert.equal(m.subject, 'We have your volunteer request');
-  for (const x of [/Dear Vera Volunteer/, /Monday 4 March 2030, Test Hospital/, /Monday 1 April 2030, Other Hospital/, /not confirmed yet/, /you volunteered for a Wavelength course/]) assert.match(m.htmlbody, x);
+  assert.doesNotMatch(m.htmlbody + m.textbody, /Dear Vera Volunteer/);
+  assert.match(m.textbody, /^Dear Vera,\n/);
+  assert.match(m.htmlbody, /<span style="color:#7FC4CC;">Questions<\/span>/);
+  assert.doesNotMatch(m.htmlbody, /Bookings and invoices/);
+  for (const x of [/Dear Vera,/, /Monday 4 March 2030, Test Hospital/, /Monday 1 April 2030, Other Hospital/, /not confirmed yet/, /you volunteered for a Wavelength course/]) assert.match(m.htmlbody, x);
   assert.doesNotMatch(m.htmlbody, /because you booked/);
   assert.equal(t.owner.length, 1);
   const a = t.owner[0];
@@ -400,6 +404,27 @@ test('email failures: refused is retried by the sweep, no answer is not sent twi
   code = 200;
   await volunteerSweep(t.env, DAY - 9 * 24 * HOUR);
   assert.equal(t.out.filter((m) => /confirmed/.test(m.subject)).length, 0, 'it may have gone, so it is not sent twice');
+});
+
+test('volunteer greetings use the first name; the form\'s word choices size to their words', async () => {
+  assert.equal(firstName({ first_name: 'Sarah', name: 'Sarah Ahmed' }), 'Sarah');
+  assert.equal(firstName({ name: 'Late Larry' }), 'Late', 'added by hand: the first word');
+  assert.equal(firstName({ name: '' }), 'volunteer');
+  const t = await setup();
+  await act(t, { action: 'vol_add', course: KEY, name: 'Mary Anne Smith', email: 'ma@example.com', status: 'confirmed', notify: 'yes' }, DAY - 10 * 24 * HOUR);
+  assert.match(t.out[0].htmlbody, /Dear Mary,<\/div>/);
+  assert.equal((await one(t.env, 'SELECT first_name FROM course_volunteers')).first_name, 'Mary');
+  await signUp(t, { dates: KEY, first_name: 'Mary Anne', last_name: 'Jones', email: 'mj@example.com' });
+  assert.match(t.out.at(-1).textbody, /^Dear Mary Anne,\n/, 'a two-word first name from the form is kept whole');
+  // The feedback form: words (Yes, No, Maybe, I am not sure) in their own row style; the 1 to 5 scores unchanged.
+  await act(t, { action: 'vol_status', id: '2', status: 'confirmed' }, DAY - 10 * 24 * HOUR);
+  const html = await (await visit(t, await volunteerFeedbackPath(t.env, 2), DAY + 18 * HOUR)).text();
+  assert.match(html, /<div class="rate-row rate-words"><label><input type="radio" name="chaperone" value="offered"/);
+  assert.match(html, /<div class="rate-row"><label><input type="radio" name="overall" value="1"/);
+  assert.doesNotMatch(html, /style="width:auto/);
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/assets/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.rate-row\.rate-words\{display:flex;flex-wrap:wrap;max-width:none\}\.rate-words span\{min-width:56px;padding:0 18px;white-space:nowrap/);
 });
 
 test('the emails say nothing they should not, and the receipt reads well for one date', () => {

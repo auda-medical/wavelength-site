@@ -1870,7 +1870,7 @@ pages['/volunteer/thanks/'] = layout({
   pathname: '/volunteer/thanks/',
   noindex: true,
   body: `${volHero('Thank you.', 'We have your details and have emailed you a copy of your request. Your place is not confirmed yet: the Wavelength team will email you to confirm it, with the timings and the venue.')}
-<section class="section"><div class="wrap"><p><a class="btn" href="/volunteer/">Add another volunteer</a></p>${volLogout}</div></section>`,
+<section class="section"><div class="wrap"><p><a class="text-link" href="/volunteer/">Add another volunteer</a></p>${volLogout}</div></section>`,
 });
 
 // Wavelength admin console (hidden, not linked, not in sitemap). worker/index.js guards every /admin/ page with its own
