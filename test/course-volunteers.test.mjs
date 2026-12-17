@@ -447,6 +447,7 @@ test('the form needs a best contact number and all four ticks, on the page and i
     assert.match(page, /<label>Best contact number<input name="phone" type="tel" autocomplete="tel" required maxlength="40"><\/label>/);
     for (const n of ['confirm_age', 'confirm_scan', 'confirm_findings', 'confirm_privacy']) assert.match(page, new RegExp(`name="${n}" value="yes" required`), n);
     assert.doesNotMatch(page, /name="status"|name="organisation"|name="year"/);
+    assert.match(page, /<textarea class="short" name="needs" rows="2" maxlength="500" placeholder="For example vegetarian, halal, a food allergy, or step-free access\."><\/textarea>/);
     assert.match(page, /What volunteering involves/);
     assert.match(page, /In total, you are scanned for no more than about 4 hours across the day\./);
     assert.match(page, /including any area you would rather not have scanned \(optional\)/);

@@ -1851,7 +1851,7 @@ pages['/volunteer/'] = layout({
       ${volDates.map((d) => `<label class="consent"><input type="checkbox" name="dates" value="${esc(d.key)}"><span>${esc(d.label)}</span></label>`).join('')}
       <label class="consent"><input type="checkbox" name="dates" value="Any date: contact me when dates are set"${volDates.length ? '' : ' checked'}><span>Any date. Contact me when new dates are set.</span></label>
     </fieldset>
-    <label>Dietary or access requirements (optional)<input name="needs" maxlength="500" placeholder="For example vegetarian, halal, a food allergy, or step-free access."></label>
+    <label>Dietary or access requirements (optional)<textarea class="short" name="needs" rows="2" maxlength="500" placeholder="For example vegetarian, halal, a food allergy, or step-free access."></textarea></label>
     <label>Anything you would like us to know in advance, including any area you would rather not have scanned (optional)<textarea name="notes" maxlength="1000" placeholder="For example, travel limits, times you cannot make, or if you would like a chaperone. Please do not include medical details."></textarea></label>
     <label class="consent"><input type="checkbox" name="confirm_age" value="yes" required><span>I am aged 18 or over.</span></label>
     <label class="consent"><input type="checkbox" name="confirm_scan" value="yes" required><span>I agree to be scanned by course delegates under faculty supervision, and I understand I may stop at any time.</span></label>
