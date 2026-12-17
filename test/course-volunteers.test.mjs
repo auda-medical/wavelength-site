@@ -173,6 +173,66 @@ test('the admin page lists each date with its places, volunteers and emails, esc
   assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteers')).n, 0);
 });
 
+test('dietary and access requirements and notes: kept apart, shown to the owner, repeated to the volunteer, deleted 31 days after', async () => {
+  const t = await setup();
+  await t.env.DB.prepare("INSERT INTO course_delegates (course_slug, course_date, course_title, venue, name, email, source) VALUES (?, '2030-03-04', 'Volunteer Test Course', 'Test Hospital', 'Dr Delegate', 'd@example.com', 'manual')").bind(C.slug).run();
+  await signUp(t, { dates: KEY, needs: 'Vegetarian, nut <allergy>', notes: 'I would like a chaperone' });
+  // The owner's alert says both.
+  assert.match(t.owner[0].htmlbody, /Dietary or access requirements: Vegetarian, nut &lt;allergy&gt;/);
+  assert.match(t.owner[0].htmlbody, /To know in advance: I would like a chaperone/);
+  // Needs are not in the sign-ups table (or its spreadsheet): only in course_volunteer_details.
+  assert.doesNotMatch(JSON.stringify(await one(t.env, 'SELECT * FROM volunteers')), /Vegetarian/);
+  assert.equal((await one(t.env, 'SELECT needs FROM course_volunteer_details WHERE volunteer_id = 1')).needs, 'Vegetarian, nut <allergy>');
+  assert.equal((await one(t.env, 'SELECT notes FROM course_volunteers WHERE id = 1')).notes, 'I would like a chaperone');
+  // The confirmation repeats them.
+  await act(t, { action: 'vol_status', id: '1', status: 'confirmed' }, DAY - 10 * 24 * HOUR);
+  const m = t.out.find((x) => /is confirmed/.test(x.subject));
+  assert.match(m.htmlbody, /You told us about your dietary or access requirements: <b style="color:#0F1E33;">Vegetarian, nut &lt;allergy&gt;<\/b>\. If anything has changed, reply to this email\./);
+  assert.match(m.textbody, /You told us about your dietary or access requirements: Vegetarian, nut <allergy>\. If anything has changed/);
+  // The brief and the Courses page count them with the delegates.
+  await courseMailSweep(t.env, DAY - 7 * 24 * HOUR + 9 * HOUR);
+  const brief = t.owner.find((x) => /delegate coming/.test(x.subject));
+  assert.match(brief.htmlbody, /Dietary, access and other notes:/);
+  assert.match(brief.htmlbody, /Vera Volunteer \(volunteer\): Vegetarian, nut &lt;allergy&gt;/);
+  assert.match(brief.htmlbody, /Vera Volunteer, volunteer, 07700 900111\. To know in advance: I would like a chaperone/);
+  const coming = await comingHtml(t.env, DAY - 10 * 24 * HOUR);
+  assert.match(coming, /1 delegate coming, and 1 scanning volunteer\./);
+  assert.match(coming, /<li><b>Vera Volunteer \(volunteer\):<\/b> Vegetarian, nut &lt;allergy&gt;<\/li>/);
+  assert.match(coming, /\(07700 900111\): to know in advance, I would like a chaperone/);
+  // The admin page shows and edits them (escaped).
+  let html = await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR);
+  assert.match(html, /name="needs" maxlength="500" value="Vegetarian, nut &lt;allergy&gt;"/);
+  assert.match(html, />I would like a chaperone<\/textarea>/);
+  assert.equal(await act(t, { action: 'vol_update', id: '1', needs: 'Vegan', notes: 'Can stay late' }), 'Saved.');
+  assert.equal((await one(t.env, 'SELECT needs FROM course_volunteer_details WHERE volunteer_id = 1')).needs, 'Vegan');
+  assert.equal((await one(t.env, 'SELECT notes FROM course_volunteers WHERE id = 1')).notes, 'Can stay late');
+  // Added by hand, with both.
+  assert.match(await act(t, { action: 'vol_add', course: KEY, name: 'Hand Added', email: 'hand@example.com', needs: 'Halal', notes: 'Arrives by train', status: 'confirmed', notify: 'no' }, DAY - 10 * 24 * HOUR), /^Volunteer added/);
+  const h = await one(t.env, "SELECT v.notes, x.needs FROM course_volunteers v JOIN course_volunteer_details x ON x.volunteer_id = v.id WHERE v.email = 'hand@example.com'");
+  assert.deepEqual([h.notes, h.needs], ['Arrives by train', 'Halal']);
+  // Cleared by the team: the row goes.
+  await act(t, { action: 'vol_update', id: '2', needs: '', notes: '' });
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteer_details WHERE volunteer_id = 2')).n, 0);
+  // Deleted 31 days after the course, as delegates' are; the notes stay with the request.
+  await volunteerSweep(t.env, DAY + 30 * 24 * HOUR + 12 * HOUR);
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteer_details')).n, 1, 'still there 30 days after');
+  await volunteerSweep(t.env, DAY + 31 * 24 * HOUR + 12 * HOUR);
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteer_details')).n, 0, 'gone 31 days after');
+  assert.equal((await one(t.env, 'SELECT notes FROM course_volunteers WHERE id = 1')).notes, 'Can stay late');
+});
+
+test('a confirmation without needs asks for them; deleting a sign-up deletes its needs', async () => {
+  const t = await setup();
+  await signUp(t, { dates: KEY });
+  await act(t, { action: 'vol_status', id: '1', status: 'confirmed' }, DAY - 10 * 24 * HOUR);
+  assert.match(t.out.at(-1).htmlbody, /Lunch and refreshments are provided\. If you have any dietary or access requirements, just reply to this email\./);
+  await signUp(t, { dates: KEY2, email: 'two@example.com', needs: 'Coeliac' });
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteer_details')).n, 1);
+  const cookie = await t.login('/admin/login/', 'wavelength', ADMIN_PW);
+  await t.go('/admin/volunteers/', { cookie, form: { action: 'delete', id: '2' } });
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteer_details')).n, 0);
+});
+
 test('a volunteer added by hand after the course still gets the feedback link and a certificate', async () => {
   const t = await setup();
   const after = DAY + 20 * HOUR;

@@ -158,6 +158,7 @@ async function saveVolunteer(env, form, ctx) {
     dates: [...keys.map((k) => k.label), ...other].join('; '),
     other: other.join('; '),
     notes: clip(form.get('notes'), 1000),
+    needs: clip(form.get('needs'), 500), // dietary and access requirements: not in the volunteers table (course_volunteer_details)
     future: form.get('future_contact') ? 1 : 0,
     news: form.get('newsletter') ? 1 : 0,
   };

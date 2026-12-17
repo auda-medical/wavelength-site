@@ -187,7 +187,7 @@ async function coming(env, slug, date) {
 }
 // Confirmed volunteer scanning models on a date (migration 0023, worker/course-volunteers.js); none before it.
 async function volunteersOn(env, slug, date) {
-  try { return (await env.DB.prepare("SELECT name, email, phone FROM course_volunteers WHERE course_slug = ? AND course_date = ? AND status = 'confirmed' ORDER BY id").bind(slug, date).all()).results || []; } catch { return []; }
+  try { return (await env.DB.prepare("SELECT v.name, v.email, v.phone, v.notes, COALESCE(x.needs, '') AS needs FROM course_volunteers v LEFT JOIN course_volunteer_details x ON x.volunteer_id = v.id WHERE v.course_slug = ? AND v.course_date = ? AND v.status = 'confirmed' ORDER BY v.id").bind(slug, date).all()).results || []; } catch { return []; }
 }
 // The volunteers a date needs (set on the Volunteers page, else 6) and the warning when fewer are confirmed; none before 0023.
 async function volunteerNeed(env, slug, date, confirmed) {
@@ -208,7 +208,7 @@ async function briefs(env, now) {
     const people = await coming(env, c.course_slug, c.course_date);
     if (!people.length) continue;
     const vols = await volunteersOn(env, c.course_slug, c.course_date);
-    await queueStmt(env, { key, kind: 'course_brief', to: BOOKINGS, toName: 'Wavelength', data: { course: c.course_title, when: longDate(c.course_date), people: people.map(({ name, email, needs, phone, role }) => ({ name: name || email, needs, phone, role })), volunteers: vols.map((v) => ({ name: v.name || v.email, phone: v.phone })), volunteerShort: await volunteerNeed(env, c.course_slug, c.course_date, vols.length) } }).run();
+    await queueStmt(env, { key, kind: 'course_brief', to: BOOKINGS, toName: 'Wavelength', data: { course: c.course_title, when: longDate(c.course_date), people: people.map(({ name, email, needs, phone, role }) => ({ name: name || email, needs, phone, role })), volunteers: vols.map((v) => ({ name: v.name || v.email, phone: v.phone, needs: v.needs, notes: v.notes })), volunteerShort: await volunteerNeed(env, c.course_slug, c.course_date, vols.length) } }).run();
     await deliverNotice(env, [key]);
   }
 }
@@ -367,11 +367,14 @@ export async function comingHtml(env, now = Date.now()) {
     if (!people.length) continue;
     const told = people.filter((p) => p.needs), quiet = people.filter((p) => !p.needs);
     const called = (p) => esc(p.name || p.email);
+    // Confirmed volunteers eat too: their dietary and access needs sit with the delegates' (owner, 17 Dec 2026).
+    const vols = await volunteersOn(env, c.course_slug, c.course_date), volsTold = vols.filter((v) => v.needs);
+    const short = await volunteerNeed(env, c.course_slug, c.course_date, vols.length);
     cards.push(`<section class="biz-card"><h3 style="margin-top:0">${esc(c.course_title)}, ${esc(longDate(c.course_date))}</h3>
-    <p><b>${people.length} ${people.length === 1 ? 'delegate' : 'delegates'} coming.</b></p>
-    <p><b>Dietary and access needs:</b>${told.length ? '' : ' nobody has told us any.'}</p>${told.length ? `<ul>${told.map((p) => `<li><b>${called(p)}:</b> ${esc(p.needs)}</li>`).join('')}</ul>` : ''}
+    <p><b>${people.length} ${people.length === 1 ? 'delegate' : 'delegates'} coming${vols.length ? `, and ${vols.length} scanning ${vols.length === 1 ? 'volunteer' : 'volunteers'}` : ''}.</b></p>
+    <p><b>Dietary and access needs:</b>${told.length || volsTold.length ? '' : ' nobody has told us any.'}</p>${told.length || volsTold.length ? `<ul>${told.map((p) => `<li><b>${called(p)}:</b> ${esc(p.needs)}</li>`).join('')}${volsTold.map((v) => `<li><b>${called(v)} (volunteer):</b> ${esc(v.needs)}</li>`).join('')}</ul>` : ''}
     ${quiet.length ? `<p class="biz-note">Left it blank: ${quiet.map(called).join(', ')}.</p>` : ''}
-    ${await (async (vols) => { const short = await volunteerNeed(env, c.course_slug, c.course_date, vols.length); return `${short ? `<p style="color:#9B2C2C"><b>${esc(short)}</b></p>` : ''}<p><b>Volunteers confirmed:</b> ${vols.length ? vols.map((v) => `${esc(v.name || v.email)}${v.phone ? ` (${esc(v.phone)})` : ''}`).join(', ') : 'none yet'}. <a class="text-link" href="/admin/volunteers/">Manage volunteers</a></p>`; })(await volunteersOn(env, c.course_slug, c.course_date))}
+    ${short ? `<p style="color:#9B2C2C"><b>${esc(short)}</b></p>` : ''}<p><b>Volunteers confirmed:</b> ${vols.length ? vols.map((v) => `${called(v)}${v.phone ? ` (${esc(v.phone)})` : ''}${v.notes ? `: to know in advance, ${esc(v.notes)}` : ''}`).join('; ') : 'none yet'}. <a class="text-link" href="/admin/volunteers/">Manage volunteers</a></p>
     <div class="biz-tw"><table><thead><tr><th scope="col">Delegate</th><th scope="col">Job and workplace</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Dietary, access or other notes</th></tr></thead><tbody>${people.map((p) => `<tr><td><b>${called(p)}</b></td><td>${esc(p.role) || '–'}</td><td>${esc(p.phone) || '–'}</td><td>${esc(p.email)}</td><td>${p.needs ? `<b>${esc(p.needs)}</b>` : 'Left blank'}</td></tr>`).join('')}</tbody></table></div></section>`);
   }
   return `<h3>Who is coming</h3>${cards.join('') || '<p class="biz-empty">No delegates booked on a course still to run.</p>'}${cards.length ? '<p class="biz-note">You are emailed this summary 7 days and 3 days before each course. If someone tells you about their needs by email or phone, add it under Delegates, further down.</p>' : ''}`;

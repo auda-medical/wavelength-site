@@ -1,5 +1,5 @@
 -- Volunteer scanning models on a course date (December 2026). D1 database: wavelength-volunteers.
--- Additive and safe to run twice: four new tables, nothing existing changes. Used by worker/course-volunteers.js.
+-- Additive and safe to run twice: five new tables, nothing existing changes. Used by worker/course-volunteers.js.
 -- The existing `volunteers` table keeps every sign-up as before (contact details, notes, "any date"); a sign-up that
 -- chooses a course date also gets one course_volunteers row per date, which the team confirms, puts on the reserve
 -- list or declines in the admin console (/admin/volunteers/). After the course a confirmed volunteer gets a feedback
@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS course_volunteers (
   phone TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL DEFAULT 'form',
+  notes TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'confirmed', 'reserve', 'declined', 'absent', 'cancelled')),
   decided_at TEXT,
   cert_code TEXT UNIQUE,
@@ -31,6 +32,17 @@ CREATE TABLE IF NOT EXISTS course_volunteers (
 CREATE INDEX IF NOT EXISTS course_volunteers_course ON course_volunteers (course_date, course_slug, status);
 
 -- How many volunteers a course date needs. No row: the default in worker/course-volunteers.js.
+-- notes: "Anything you would like us to know in advance", copied from the sign-up or typed by an administrator.
+
+-- Dietary and access requirements a volunteer tells us (owner, 17 Dec 2026). Kept apart from course_volunteers because they
+-- can be sensitive (a food allergy): volunteerSweep deletes the row 31 days after the course, as courseMailSweep does for
+-- delegates (course_delegate_details, migration 0022).
+CREATE TABLE IF NOT EXISTS course_volunteer_details (
+  volunteer_id INTEGER PRIMARY KEY,
+  needs TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS course_volunteer_places (
   course_slug TEXT NOT NULL,
   course_date TEXT NOT NULL,

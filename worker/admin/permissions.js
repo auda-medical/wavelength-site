@@ -120,7 +120,7 @@ export const POST_ROUTES = {
     create: 'admins.manage', name: 'admins.manage', role: 'admins.manage', grants: 'admins.manage', link: 'admins.manage',
     reset_password: 'admins.manage', reset_two_step: 'admins.manage', disable: 'admins.manage', restore: 'admins.manage', sign_out: 'admins.manage',
   },
-  '/admin/volunteers/': { contacted: 'volunteers.contacted', delete: 'records.delete', vol_status: 'volunteers.manage', vol_places: 'volunteers.manage', vol_send: 'volunteers.manage', vol_add: 'volunteers.manage' },
+  '/admin/volunteers/': { contacted: 'volunteers.contacted', delete: 'records.delete', vol_status: 'volunteers.manage', vol_places: 'volunteers.manage', vol_send: 'volunteers.manage', vol_add: 'volunteers.manage', vol_update: 'volunteers.manage' },
   '/admin/logins/': { password_volunteer: 'logins.manage', password_admin: 'logins.manage' },
   '/admin/academy/': { send_pending: 'academy.send_certificates' },
   '/admin/faculty/': { contacted: 'faculty.contacted', delete: 'records.delete' },
