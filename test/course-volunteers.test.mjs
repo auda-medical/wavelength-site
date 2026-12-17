@@ -1,5 +1,5 @@
 // Volunteer scanning models on a course date (migration 0023, worker/course-volunteers.js): choosing a date at
-// /volunteer/, the receipt and the owner's alert, confirming within the places set (reserve list), the confirmation,
+// /volunteer/, the receipt and the owner's alert, confirming against the places set (6 unless changed; reserve list), the confirmation,
 // the course brief, the volunteer's own feedback form after the course with an alert for any concern, the Google
 // review offered to everyone, and the Certificate of Attendance (Volunteer) with no CPD hours.
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import worker from '../worker/index.js';
 import { hashPassword } from '../worker/app-util.js';
 import { MONITOR_CRON } from '../worker/cron.js';
 import { courseMailSweep, comingHtml, feedbackPath } from '../worker/course-delegates.js';
-import { volunteerSweep, volunteerFeedbackPath, volunteerFeedbackRoute, volunteerAdminPost, courseVolunteersHtml, readVolunteerFeedback, composeVolunteer, courseKey, DEFAULT_PLACES, CERT_TITLE } from '../worker/course-volunteers.js';
+import { volunteerSweep, volunteerFeedbackPath, volunteerFeedbackRoute, volunteerAdminPost, courseVolunteersHtml, readVolunteerFeedback, composeVolunteer, courseKey, arrival, shortfall, DEFAULT_PLACES, CERT_TITLE } from '../worker/course-volunteers.js';
 import { render } from '../worker/notify.js';
 import SITE from '../worker/site-data.json'; // the Worker's own copy (test/helpers/loader.mjs)
 
@@ -27,7 +27,7 @@ globalThis.HTMLRewriter = class {
   }
 };
 
-const C = { slug: 'vol-test-course', title: 'Volunteer Test Course', status: 'open', price: 375, registration: '08:30', end: '17:00', cpdHours: 6, sessions: ['eFAST'], dates: [{ date: '2030-03-04', venue: 'Test Hospital', city: 'Kent', address: 'Test Road, Kent', capacity: 12, price: 375, stripeLink: 'x' }, { date: '2030-04-01', venue: 'Other Hospital', city: 'Kent', address: 'Other Road, Kent', capacity: 12, price: 375, stripeLink: 'x' }] };
+const C = { slug: 'vol-test-course', title: 'Volunteer Test Course', status: 'open', price: 375, registration: '08:30', end: '17:00', volunteerArrival: { ideal: '09:00', latest: '10:15' }, cpdHours: 6, sessions: ['eFAST'], dates: [{ date: '2030-03-04', venue: 'Test Hospital', city: 'Kent', address: 'Test Road, Kent', capacity: 12, price: 375, stripeLink: 'x' }, { date: '2030-04-01', venue: 'Other Hospital', city: 'Kent', address: 'Other Road, Kent', capacity: 12, price: 375, stripeLink: 'x' }] };
 SITE.courses.push(C);
 const DAY = Date.parse('2030-03-04T00:00:00Z'), HOUR = 36e5, KEY = `${C.slug}@2030-03-04`, KEY2 = `${C.slug}@2030-04-01`;
 const VOL_PW = 'Volunteer pw 12345', ADMIN_PW = 'Admin password 12345';
@@ -88,7 +88,7 @@ test('choosing a course date saves a request, emails the volunteer a receipt and
   assert.equal(t.owner.length, 1);
   const a = t.owner[0];
   assert.match(a.subject, /^New volunteer: Vera Volunteer for Volunteer Test Course, Monday 4 March 2030/);
-  for (const x of [/waiting for you to confirm, 0 of 4 places confirmed/, /Any date/, /Medical student, Year 4, Test University/, /07700 900111/, /Can stay late/, /\/admin\/volunteers\//]) assert.match(a.htmlbody, x);
+  for (const x of [/waiting for you to confirm, 0 of 6 places confirmed/, /Any date/, /Medical student, Year 4, Test University/, /07700 900111/, /Can stay late/, /\/admin\/volunteers\//]) assert.match(a.htmlbody, x);
 });
 
 test('a date not on the website, a past date, "any date" alone and a repeat sign-up', async () => {
@@ -114,7 +114,7 @@ test('a date not on the website, a past date, "any date" alone and a repeat sign
   assert.equal(r.headers.get('Location'), '/volunteer/?error=1');
 });
 
-test('confirming emails the date, times, venue and what to wear; the places set are a hard limit; the reserve list', async () => {
+test('confirming emails the date, arrival times, venue and what to wear; fewer than the places is flagged, more is allowed; the reserve list', async () => {
   const t = await setup();
   for (const n of ['a', 'b', 'c']) await signUp(t, { dates: KEY, email: `${n}@example.com`, first_name: n.toUpperCase() });
   t.out.length = 0;
@@ -124,10 +124,10 @@ test('confirming emails the date, times, venue and what to wear; the places set 
   assert.match(await act(t, { action: 'vol_status', id: '1', status: 'confirmed' }, now), /Confirmation email sent/);
   const m = t.out[0];
   assert.equal(m.subject, 'Your volunteer place is confirmed: Volunteer Test Course, 4 March');
-  for (const x of [/Monday 4 March 2030/, /arrive by 08:30/, /finish at 17:00/, /Test Hospital/, /Test Road, Kent/, /two-piece outfit/, /chaperone is available/, /Certificate of Attendance \(Volunteer\)/, /reserve list/]) assert.match(m.htmlbody, x);
+  for (const x of [/Monday 4 March 2030/, /Please arrive before 09:00 if you can, to get the most from the day, and no later than 10:15, when the scanning starts\. We finish at 17:00\./, /Test Hospital/, /Test Road, Kent/, /two-piece outfit/, /chaperone is available/, /Certificate of Attendance \(Volunteer\)/, /reserve list/]) assert.match(m.htmlbody, x);
   assert.equal(m.from.address, 'bookings@thewavelength.co.uk');
-  assert.match(await act(t, { action: 'vol_status', id: '2', status: 'confirmed' }, now), /All 1 places for this date are confirmed/);
-  assert.equal((await one(t.env, 'SELECT status FROM course_volunteers WHERE id = 2')).status, 'requested', 'refused: nothing changed');
+  assert.match(m.textbody, /no later than 10:15, when the scanning starts/);
+  assert.doesNotMatch(m.htmlbody + m.textbody, /arrive by 08:30/);
   assert.match(await act(t, { action: 'vol_status', id: '2', status: 'reserve' }, now), /Reserve list email sent/);
   assert.match(t.out[1].subject, /^You are on the volunteer reserve list: Volunteer Test Course, 4 March/);
   assert.match(t.out[1].htmlbody, /do not come on the day unless we have confirmed/);
@@ -135,7 +135,7 @@ test('confirming emails the date, times, venue and what to wear; the places set 
   assert.equal(t.out.length, 2);
   // The confirmed volunteer drops out: the reserve can be confirmed, and is emailed.
   await act(t, { action: 'vol_status', id: '1', status: 'cancelled' }, now);
-  assert.match(await courseVolunteersHtml(t.env, now), /0 of 1 places confirmed.*1 volunteer still needed: confirm someone from the reserve list/s);
+  assert.match(await courseVolunteersHtml(t.env, now), /Only 0 of 1 volunteers confirmed: 1 more needed\.<\/b> Confirm someone waiting for you or on the reserve list/);
   assert.match(await act(t, { action: 'vol_status', id: '2', status: 'confirmed' }, now), /Confirmation email sent/);
   assert.equal(t.out.length, 3);
   // Saving the same status again sends nothing; Send again repeats the confirmation.
@@ -143,7 +143,17 @@ test('confirming emails the date, times, venue and what to wear; the places set 
   assert.match(await act(t, { action: 'vol_send', id: '2', kind: 'confirm' }, now), /Confirmation email sent/);
   assert.equal(t.out.length, 4);
   assert.match(await act(t, { action: 'vol_send', id: '3', kind: 'confirm' }, now), /Only confirmed volunteers/);
-  assert.equal(DEFAULT_PLACES, 4);
+  // The owner may confirm more than the places (owner, 17 Dec): it is saved and emailed, with a note.
+  assert.match(await act(t, { action: 'vol_status', id: '3', status: 'confirmed' }, now), /^This date now has 2 confirmed, more than its 1 places\. Saved\. Confirmation email sent/);
+  assert.equal(t.out.length, 5);
+  const [first, second] = (await courseVolunteersHtml(t.env, now)).split('Monday 1 April 2030');
+  assert.match(first, /2 of 1 places confirmed, 1 volunteer more than the places set/);
+  assert.doesNotMatch(first, /more needed/);
+  assert.match(second, /Only 0 of 6 volunteers confirmed: 6 more needed\.<\/b> Nobody else has asked for this date yet/, 'a date nobody chose is flagged too');
+  assert.equal(DEFAULT_PLACES, 6);
+  assert.equal(shortfall(3, 6), 'Only 3 of 6 volunteers confirmed: 3 more needed.');
+  assert.equal(shortfall(6, 6), null);
+  assert.equal(arrival({ start: '08:30', end: '17:00' }), 'Please arrive by 08:30. We finish at 17:00.', 'a course without volunteer times uses registration');
 });
 
 test('the admin page lists each date with its places, volunteers and emails, escaped', async () => {
@@ -151,7 +161,7 @@ test('the admin page lists each date with its places, volunteers and emails, esc
   await signUp(t, { dates: KEY, first_name: '<b>Bold</b>', notes: '<script>x</script>' });
   const cookie = await t.login('/admin/login/', 'wavelength', ADMIN_PW);
   const html = await (await t.go('/admin/volunteers/', { cookie })).text();
-  for (const x of [/Course volunteers/, /Volunteer Test Course, Monday 4 March 2030/, /0 of 4 places confirmed/, /1 waiting for you/, /&lt;b&gt;Bold&lt;\/b&gt; Volunteer/, /Add a volunteer to a course date/, /All sign-ups/, /Receipt: sent/]) assert.match(html, x);
+  for (const x of [/Course volunteers/, /Volunteer Test Course, Monday 4 March 2030/, /0 of 6 places confirmed/, /Only 0 of 6 volunteers confirmed: 6 more needed\./, /1 waiting for you/, /&lt;b&gt;Bold&lt;\/b&gt; Volunteer/, /Add a volunteer to a course date/, /All sign-ups/, /Receipt: sent/]) assert.match(html, x);
   assert.doesNotMatch(html, /<script>x/);
   assert.doesNotMatch(html, /<b>Bold/);
   // The console's own form posts reach the same actions (shared admin login).
@@ -182,8 +192,18 @@ test('the course brief and the Courses page list the confirmed volunteers', asyn
   await courseMailSweep(t.env, DAY - 7 * 24 * HOUR + 9 * HOUR);
   const brief = t.owner.find((m) => /delegate coming/.test(m.subject));
   assert.ok(brief, 'the 7-day brief went');
-  for (const x of [/1 scanning volunteer is confirmed/, /Scanning volunteers:/, /Vera Volunteer, volunteer, 07700 900111/]) assert.match(brief.htmlbody, x);
-  assert.match(await comingHtml(t.env, DAY - 10 * 24 * HOUR), /Volunteers confirmed:<\/b> Vera Volunteer \(07700 900111\)/);
+  for (const x of [/1 scanning volunteer is confirmed/, /Only 1 of 6 volunteers confirmed: 5 more needed\. Confirm more on the Volunteers page\./, /Scanning volunteers:/, /Vera Volunteer, volunteer, 07700 900111/]) assert.match(brief.htmlbody, x);
+  assert.match(brief.subject, /\(more volunteers needed\)$/);
+  const coming = await comingHtml(t.env, DAY - 10 * 24 * HOUR);
+  assert.match(coming, /Only 1 of 6 volunteers confirmed: 5 more needed\./);
+  assert.match(coming, /Volunteers confirmed:<\/b> Vera Volunteer \(07700 900111\)/);
+  // With the places met, no warning: the 3-day brief after the places are set to 1.
+  await act(t, { action: 'vol_places', course: KEY, places: '1' }, DAY - 5 * 24 * HOUR);
+  await courseMailSweep(t.env, DAY - 3 * 24 * HOUR + 9 * HOUR);
+  const three = t.owner.filter((m) => /delegate coming/.test(m.subject))[1];
+  assert.ok(three, 'the 3-day brief went');
+  assert.doesNotMatch(three.subject + three.htmlbody, /more needed|more volunteers needed/);
+  assert.doesNotMatch(await comingHtml(t.env, DAY - 2 * 24 * HOUR), /more needed/);
   assert.match(render('course_brief', { course: 'X', when: 'Y', people: [{ name: 'A' }] }).text, /No scanning volunteers are confirmed yet/);
 });
 

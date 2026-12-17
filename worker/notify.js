@@ -294,9 +294,10 @@ export function render(kind, d) {
       const vols = d.volunteers || [];
       const told = (d.people || []).filter((p) => p.needs), quiet = (d.people || []).filter((p) => !p.needs), n = (d.people || []).length;
       return {
-        subject: `${n} ${n === 1 ? 'delegate' : 'delegates'} coming: ${d.course}, ${d.when}`,
+        subject: `${n} ${n === 1 ? 'delegate' : 'delegates'} coming: ${d.course}, ${d.when}${d.volunteerShort ? ' (more volunteers needed)' : ''}`,
         heading: 'Who is coming',
         paragraphs: [`${n} ${n === 1 ? 'delegate is' : 'delegates are'} coming to ${d.course} on ${d.when}. ${vols.length ? `${vols.length} scanning ${vols.length === 1 ? 'volunteer is' : 'volunteers are'} confirmed. For lunch, add them, yourself and the faculty.` : 'No scanning volunteers are confirmed yet. For lunch, add yourself, the faculty and the scanning volunteers.'}`,
+          d.volunteerShort ? `${d.volunteerShort} Confirm more on the Volunteers page.` : null,
           told.length ? 'Dietary, access and other notes:' : 'Nobody has told us about any dietary or access needs.', ...told.map((p) => dot(`${p.name}: ${p.needs}`)),
           quiet.length ? `Left it blank: ${list(quiet.map((p) => p.name))}.` : null,
           'Contacts for the day:', ...(d.people || []).map((p) => `${[p.name, p.role, p.phone || 'no phone number'].filter(Boolean).join(', ')}.`),

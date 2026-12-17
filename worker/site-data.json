@@ -1091,6 +1091,10 @@
    "registration": "08:30",
    "end": "17:00",
    "cpdHours": 6,
+   "volunteerArrival": {
+    "ideal": "09:00",
+    "latest": "10:15"
+   },
    "sessions": [
     "Physics and knobology",
     "eFAST",

@@ -23,7 +23,16 @@ export function courseInfo(slug, date, courses = SITE.courses || []) {
   const c = courses.find((x) => x.slug === slug);
   const d = c && (c.dates || []).find((x) => x.date === date);
   if (!d) return null;
-  return { title: c.title, start: c.registration || '08:30', end: c.end || '17:00', cpd: c.cpdHours ?? null, sessions: c.sessions || [], venue: d.venue, address: d.address || d.city || '' };
+  return { title: c.title, start: c.registration || '08:30', end: c.end || '17:00', volunteerArrival: c.volunteerArrival || null, cpd: c.cpdHours ?? null, sessions: c.sessions || [], venue: d.venue, address: d.address || d.city || '' };
+}
+
+// Volunteer scanning models a course date needs until the team sets another number on the Volunteers page. Owner,
+// 17 Dec 2026: at least 6 per date. The owner may confirm more; fewer is flagged in the course briefs and on the admin pages.
+export const VOLUNTEER_PLACES = 6;
+// The owner's warning when a date has fewer confirmed volunteers than its places; null when it has enough.
+export function volunteerShortfall(confirmed, places) {
+  if (confirmed >= places) return null;
+  return `Only ${confirmed} of ${places} volunteers confirmed: ${places - confirmed} more needed.`;
 }
 
 export const P = 'margin:0 0 16px 0;';

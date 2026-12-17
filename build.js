@@ -1806,6 +1806,8 @@ pages['/elearning/account/'] = layout({
 // Volunteer area (hidden, not linked, not in sitemap). worker/index.js guards every /volunteer/ page.
 // Each date is sent as "slug@YYYY-MM-DD": the Worker turns it into a request for that course (worker/course-volunteers.js).
 const volDates = courses.flatMap((c) => upcoming(c).map((d) => ({ key: `${c.slug}@${d.date}`, label: `${c.title}, ${fmtDate(d.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${d.city ? ', ' + d.city : ''}` })));
+// When volunteers arrive, per course with dates (data/courses.json `volunteerArrival`; owner, 17 Dec 2026). Same words as the confirmation email.
+const volArrival = courses.filter((c) => upcoming(c).length && c.volunteerArrival && c.volunteerArrival.latest).map((c) => `On ${c.title}, please arrive before ${c.volunteerArrival.ideal || c.volunteerArrival.latest} if you can, to get the most from the day, and no later than ${c.volunteerArrival.latest}, when the scanning starts.`);
 const volHero = (title, lede) => pageHero({ eyebrow: 'Volunteers', title, lede });
 const volLogout = '<p class="vol-logout"><a class="text-link" href="/volunteer/logout/">Log out</a></p>';
 pages['/volunteer/login/'] = layout({
@@ -1847,7 +1849,7 @@ pages['/volunteer/'] = layout({
     <label>I am a<select name="status" required><option value="">Choose one</option>${['Medical student', 'Physician associate student', 'Nursing student', 'Sonography or radiography student', 'Paramedic student', 'Doctor', 'Other healthcare professional', 'Other'].map((r) => `<option>${r}</option>`).join('')}</select></label>
     <div class="sub-row"><label>University or organisation<input name="organisation" maxlength="160"></label><label>Year of study (if a student)<input name="year" maxlength="40" placeholder="For example, Year 4"></label></div>
     <fieldset class="vol-dates"><legend>Which course dates can you come to?</legend>
-      ${volDates.length ? '<p class="form-note" style="margin:0 0 8px">Each course needs a set number of volunteers. We email you to confirm your place, or to offer you the reserve list, before the day.</p>' : ''}
+      ${volDates.length ? `<p class="form-note" style="margin:0 0 8px">Each course needs a set number of volunteers. We email you to confirm your place, or to offer you the reserve list, before the day.${volArrival.length ? ' ' + esc(volArrival.join(' ')) : ''}</p>` : ''}
       ${volDates.map((d) => `<label class="consent"><input type="checkbox" name="dates" value="${esc(d.key)}"><span>${esc(d.label)}</span></label>`).join('')}
       <label class="consent"><input type="checkbox" name="dates" value="Any date: contact me when dates are set"${volDates.length ? '' : ' checked'}><span>Any date. Contact me when new dates are set.</span></label>
     </fieldset>
@@ -2615,7 +2617,7 @@ fs.writeFileSync(path.join(ROOT, 'worker/site-data.json'), JSON.stringify({
   reviewUrl: (site.reviews && (site.reviews.writeUrl || site.reviews.url)) || '', // writeUrl opens Google's review box directly (15 Dec 2026)
   // Pearl titles for the weekly summary email (worker/weekly-summary.js).
   pearls: posts.filter((p) => p.draft !== true).map((p) => ({ slug: p.slug, title: p.title })).sort((a, b) => a.slug.localeCompare(b.slug)),
-  courses: courses.map((c) => ({ slug: c.slug, title: c.title, status: c.status || 'open', price: c.price ?? null, registration: ((c.programme || [])[0] || {}).time || '', end: ((c.programme || []).slice(-1)[0] || {}).time || '', cpdHours: c.cpdHours ?? null, sessions: (c.modules || []).map((m) => m.name), dates: (c.dates || []).map((d) => ({ date: d.date, venue: d.venue || '', city: d.city || '', address: [d.street, d.city, d.postcode].filter(Boolean).join(', '), capacity: d.capacity ?? null, price: d.price ?? c.price ?? null, stripeLink: d.stripeLink || '', stripePaymentLink: d.stripePaymentLink || '' })) })),
+  courses: courses.map((c) => ({ slug: c.slug, title: c.title, status: c.status || 'open', price: c.price ?? null, registration: ((c.programme || [])[0] || {}).time || '', end: ((c.programme || []).slice(-1)[0] || {}).time || '', cpdHours: c.cpdHours ?? null, volunteerArrival: c.volunteerArrival || null, sessions: (c.modules || []).map((m) => m.name), dates: (c.dates || []).map((d) => ({ date: d.date, venue: d.venue || '', city: d.city || '', address: [d.street, d.city, d.postcode].filter(Boolean).join(', '), capacity: d.capacity ?? null, price: d.price ?? c.price ?? null, stripeLink: d.stripeLink || '', stripePaymentLink: d.stripePaymentLink || '' })) })),
 }, null, 1) + '\n');
 
 // Static files

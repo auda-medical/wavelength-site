@@ -11,6 +11,7 @@
     "hours": "09:00 to 17:00",
     "cpd": "6 hours",
     "cpdHours": 6,
+    "volunteerArrival": { "ideal": "09:00", "latest": "10:15" },
     "prerequisites": "None. The course starts from first principles, so no previous ultrasound experience is needed.",
     "price": null,
     "audience": [
