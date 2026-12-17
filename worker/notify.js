@@ -264,15 +264,43 @@ export function render(kind, d) {
         `Paid: £${(d.paid / 100).toFixed(2)}.`, d.count ? `Delegates on this date so far: ${d.count}.` : null],
       button: { href: `${SITE}/admin/business/courses/`, label: 'Open the Courses page' },
     }),
+    // Volunteer scanning models (worker/course-volunteers.js), to the owner only: a sign-up, and every feedback form.
+    volunteer_signup: () => {
+      const dates = d.dates || [];
+      return {
+        subject: `New volunteer: ${d.name || d.email}${dates.length ? ` for ${dates.map((x) => x.label).join('; ').slice(0, 90)}` : ''}`,
+        heading: 'New volunteer sign-up',
+        paragraphs: [`${d.name || 'Someone'} has signed up to volunteer as a scanning model.`,
+          ...(dates.length ? dates.map((x) => dot(`${x.label}: ${x.already ? `already on this date (${x.already})` : 'waiting for you to confirm'}, ${x.confirmed} of ${x.places} places confirmed so far`)) : [d.ready === false ? 'Course dates cannot be chosen until migration 0023 is applied.' : 'They did not choose a course date.']),
+          d.other ? dot(`Also ticked: ${d.other}`) : null,
+          d.role ? dot(`Role: ${d.role}`) : null, d.phone ? `Mobile: ${d.phone}.` : null, `Email: ${d.email || 'not given'}.`,
+          d.notes ? dot(`They told us: ${d.notes}`) : null,
+          dates.length ? 'Open the Volunteers page to confirm them, or to put them on the reserve list. They have been emailed that their place is not confirmed yet.' : null],
+        button: { href: `${SITE}/admin/volunteers/`, label: 'Open the Volunteers page' },
+      };
+    },
+    volunteer_feedback: () => ({
+      subject: d.flagged ? `Volunteer feedback needs your attention: ${d.name}` : `Volunteer feedback: ${d.name} (overall ${d.overall}/5)`,
+      heading: d.flagged ? 'Volunteer feedback: please read' : 'Volunteer feedback',
+      paragraphs: [d.flagged ? `${d.name} sent their volunteer feedback for ${d.course}, ${d.when}, and it needs your attention: ${[d.concerns ? 'they raised a concern' : null, d.dignity <= 3 ? `dignity and respect scored ${d.dignity}/5` : null, d.consent <= 3 ? `asking before scanning and stopping scored ${d.consent}/5` : null].filter(Boolean).join(', ')}. Please contact them personally.` : `${d.name} sent their volunteer feedback for ${d.course}, ${d.when}. Their certificate has been emailed to them.`,
+        d.concerns ? dot(`Their concern, in their words: ${d.concernsText}`) : 'No concerns raised.',
+        `Scores out of 5: overall ${d.overall}, explained before scanning ${d.explained}, dignity and respect ${d.dignity}, asked before scanning and able to stop ${d.consent}, comfort and privacy ${d.comfort}.`,
+        d.chaperone ? dot(`Offered a chaperone: ${d.chaperone}`) : null, d.again ? dot(`Would volunteer again: ${d.again}`) : null,
+        d.comments ? dot(`Other comments: ${d.comments}`) : null,
+        `Contact: ${[d.email, d.phone].filter(Boolean).join(', ')}.`],
+      button: { href: `${SITE}/admin/volunteers/`, label: 'Open the Volunteers page' },
+    }),
     course_brief: () => {
+      const vols = d.volunteers || [];
       const told = (d.people || []).filter((p) => p.needs), quiet = (d.people || []).filter((p) => !p.needs), n = (d.people || []).length;
       return {
         subject: `${n} ${n === 1 ? 'delegate' : 'delegates'} coming: ${d.course}, ${d.when}`,
         heading: 'Who is coming',
-        paragraphs: [`${n} ${n === 1 ? 'delegate is' : 'delegates are'} coming to ${d.course} on ${d.when}. For lunch, add yourself, the faculty and the scanning volunteers.`,
+        paragraphs: [`${n} ${n === 1 ? 'delegate is' : 'delegates are'} coming to ${d.course} on ${d.when}. ${vols.length ? `${vols.length} scanning ${vols.length === 1 ? 'volunteer is' : 'volunteers are'} confirmed. For lunch, add them, yourself and the faculty.` : 'No scanning volunteers are confirmed yet. For lunch, add yourself, the faculty and the scanning volunteers.'}`,
           told.length ? 'Dietary, access and other notes:' : 'Nobody has told us about any dietary or access needs.', ...told.map((p) => dot(`${p.name}: ${p.needs}`)),
           quiet.length ? `Left it blank: ${list(quiet.map((p) => p.name))}.` : null,
-          'Contacts for the day:', ...(d.people || []).map((p) => `${[p.name, p.role, p.phone || 'no phone number'].filter(Boolean).join(', ')}.`)],
+          'Contacts for the day:', ...(d.people || []).map((p) => `${[p.name, p.role, p.phone || 'no phone number'].filter(Boolean).join(', ')}.`),
+          vols.length ? 'Scanning volunteers:' : null, ...vols.map((v) => `${v.name}, volunteer, ${v.phone || 'no phone number'}.`)],
         button: { href: `${SITE}/admin/business/courses/`, label: 'Open the Courses page' },
       };
     },

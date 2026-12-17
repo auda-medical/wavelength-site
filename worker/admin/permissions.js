@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   // Volunteers
   'volunteers.view': { kind: 'routine', label: 'View volunteers' },
   'volunteers.contacted': { kind: 'routine', label: 'Mark volunteers contacted' },
+  'volunteers.manage': { kind: 'routine', label: 'Confirm volunteers for course dates, set places, send their emails, add a volunteer' },
   // Academy
   'academy.view': { kind: 'routine', label: 'View Academy learners, certificates, attempts and feedback' },
   'academy.send_certificates': { kind: 'routine', label: 'Email pending certificates to the learners who earned them' },
@@ -119,7 +120,7 @@ export const POST_ROUTES = {
     create: 'admins.manage', name: 'admins.manage', role: 'admins.manage', grants: 'admins.manage', link: 'admins.manage',
     reset_password: 'admins.manage', reset_two_step: 'admins.manage', disable: 'admins.manage', restore: 'admins.manage', sign_out: 'admins.manage',
   },
-  '/admin/volunteers/': { contacted: 'volunteers.contacted', delete: 'records.delete' },
+  '/admin/volunteers/': { contacted: 'volunteers.contacted', delete: 'records.delete', vol_status: 'volunteers.manage', vol_places: 'volunteers.manage', vol_send: 'volunteers.manage', vol_add: 'volunteers.manage' },
   '/admin/logins/': { password_volunteer: 'logins.manage', password_admin: 'logins.manage' },
   '/admin/academy/': { send_pending: 'academy.send_certificates' },
   '/admin/faculty/': { contacted: 'faculty.contacted', delete: 'records.delete' },

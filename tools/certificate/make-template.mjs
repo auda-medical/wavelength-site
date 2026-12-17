@@ -2,6 +2,8 @@
 //   npm i --no-save pdf-lib@1.17.1 @pdf-lib/fontkit@1.1.1
 //   node tools/certificate/make-template.mjs            the Academy certificate (worker/cert-template.*)
 //   node tools/certificate/make-template.mjs course     the course certificate of attendance (worker/course-cert-template.*)
+//   node tools/certificate/make-template.mjs volunteer  the volunteer's Certificate of Attendance (Volunteer), no CPD
+//                                                      (worker/volunteer-cert-template.*; owner, 17 December 2026)
 // Writes worker/cert-template.bin (the PDF with every fixed element: frame, logo, wordmark,
 // headings, labels, signature, footer) and worker/cert-template.json (where the personal
 // details go and how to encode each character). The Worker stamps in name, module, score,
@@ -14,7 +16,9 @@ import fontkit from '@pdf-lib/fontkit';
 
 // WL_ROOT: run this file from another folder that has pdf-lib installed and still write into this repository.
 const ROOT = process.env.WL_ROOT ? path.resolve(process.env.WL_ROOT) : path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const COURSE = process.argv[2] === 'course';
+const VOLUNTEER = process.argv[2] === 'volunteer';
+const COURSE = process.argv[2] === 'course' || VOLUNTEER;
+const OUT = VOLUNTEER ? 'volunteer-cert-template' : COURSE ? 'course-cert-template' : 'cert-template';
 const FONTS = path.join(ROOT, 'worker/fonts');
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 const C = { navy: '#0F1E33', teal: '#2A7F8A', tealInk: '#1F6670', light: '#7FC4CC', cream: '#F7F5F0', line: '#DCD7CC', slate: '#3C4A5E' };
@@ -22,7 +26,7 @@ const col = (h) => rgb(...hex(h));
 
 const doc = await PDFDocument.create();
 doc.registerFontkit(fontkit);
-doc.setTitle(COURSE ? 'Wavelength certificate of attendance' : 'Wavelength Academy certificate');
+doc.setTitle(VOLUNTEER ? 'Wavelength Certificate of Attendance (Volunteer)' : COURSE ? 'Wavelength certificate of attendance' : 'Wavelength Academy certificate');
 doc.setAuthor('Wavelength');
 doc.setCreator('thewavelength.co.uk');
 doc.setProducer('Wavelength');
@@ -57,14 +61,15 @@ text('TUNE IN · GAIN CLARITY', f.sansMedium, 7, lx + r * 2 + 15, ly + 7, C.teal
 text(COURSE ? 'WAVELENGTH COURSES' : 'WAVELENGTH ACADEMY', f.sansSemi, 8.5, W - 64, ly + 16, C.tealInk, { align: 'right', spacing: 2.6 });
 
 // Fixed wording
-text(COURSE ? 'Certificate of attendance' : 'Certificate of completion', f.serif, 44, cx, H - 178, C.navy, { align: 'center' });
+if (VOLUNTEER) { const t = 'Certificate of Attendance (Volunteer)'; let z = 44; while (f.serif.widthOfTextAtSize(t, z) > W - 200) z -= 1; text(t, f.serif, z, cx, H - 178, C.navy, { align: 'center' }); }
+else text(COURSE ? 'Certificate of attendance' : 'Certificate of completion', f.serif, 44, cx, H - 178, C.navy, { align: 'center' });
 page.drawLine({ start: { x: cx - 36, y: H - 196 }, end: { x: cx + 36, y: H - 196 }, thickness: 1.2, color: col(C.teal) });
 text('This certifies that', f.sans, 12, cx, H - 228, C.slate, { align: 'center' });
 page.drawLine({ start: { x: cx - 220, y: H - 285.5 }, end: { x: cx + 220, y: H - 285.5 }, thickness: 0.6, color: col(C.line) }); // 1.5 pt lower (16 Nov 2026): room for Greek ρ and Cyrillic р
-text(COURSE ? 'attended the Wavelength course' : 'has completed the Wavelength Academy e-learning module', f.sans, 12, cx, H - 310, C.slate, { align: 'center' });
+text(VOLUNTEER ? 'attended as a volunteer scanning model on the Wavelength course' : COURSE ? 'attended the Wavelength course' : 'has completed the Wavelength Academy e-learning module', f.sans, 12, cx, H - 310, C.slate, { align: 'center' });
 
 const bw = 176, gap = 14, bx0 = cx - (bw * 3 + gap * 2) / 2, by = 132;
-['CPD', COURSE ? 'Date attended' : 'Completed', 'Certificate number'].forEach((k, i) => {
+[VOLUNTEER ? 'Role' : 'CPD', COURSE ? 'Date attended' : 'Completed', 'Certificate number'].forEach((k, i) => {
   const x = bx0 + i * (bw + gap);
   page.drawRectangle({ x, y: by, width: bw, height: 50, color: rgb(1, 1, 1), borderColor: col(C.line), borderWidth: 0.6 });
   page.drawRectangle({ x, y: by, width: 2.4, height: 50, color: col(C.teal) });
@@ -77,9 +82,9 @@ text('Dr Firas Abou-Auda, Course Director', f.sans, 8.5, 96, 63, C.slate);
 text('Wavelength', f.sans, 8.5, 96, 51, C.slate);
 text('Verify this certificate', f.sansSemi, 8.5, W - 96, 84, C.tealInk, { align: 'right' });
 text('thewavelength.co.uk/elearning/verify/', f.sans, 8.5, W - 96, 71, C.slate, { align: 'right' });
-text(COURSE ? 'One CPD credit equals one hour. This certificate records attendance. It does not confirm competence to scan independently,' : 'Self-directed learning. One CPD credit equals one hour. This certificate records completion of e-learning. It does not confirm competence to scan independently,', f.sans, 6.6, cx, 40, C.slate, { align: 'center' });
+text(VOLUNTEER ? 'This certificate records attendance as a volunteer scanning model. It carries no CPD hours and does not confirm any clinical competence.' : COURSE ? 'One CPD credit equals one hour. This certificate records attendance. It does not confirm competence to scan independently,' : 'Self-directed learning. One CPD credit equals one hour. This certificate records completion of e-learning. It does not confirm competence to scan independently,', f.sans, 6.6, cx, 40, C.slate, { align: 'center' });
 // 15 Dec 2026, owner: course certificates carry no company line (course certificates normally do not; the verify page and the emails do).
-text(COURSE ? 'which needs supervised practice and sign-off in your department.' : 'which needs supervised practice and sign-off in your department. Wavelength is a trading name of Auda Medical Ltd, registered in England and Wales, company 08487817.', f.sans, 6.6, cx, 31.5, C.slate, { align: 'center' });
+if (!VOLUNTEER) text(COURSE ? 'which needs supervised practice and sign-off in your department.' : 'which needs supervised practice and sign-off in your department. Wavelength is a trading name of Auda Medical Ltd, registered in England and Wales, company 08487817.', f.sans, 6.6, cx, 31.5, C.slate, { align: 'center' });
 
 // Where the personal details go
 const slots = {
@@ -125,7 +130,7 @@ const startxref = Number(trailer.match(/startxref\s+(\d+)/)[1]);
 const pageDict = page.node.toString().replace(/\/Contents (\[[^\]]*\]|\d+ \d+ R)/, (m, v) => `/Contents [ ${v.replace(/[[\]]/g, '').trim()} __DYN__ ]`);
 if (!pageDict.includes('__DYN__')) throw new Error('Page contents not found');
 
-fs.writeFileSync(path.join(ROOT, COURSE ? 'worker/course-cert-template.bin' : 'worker/cert-template.bin'), bytes);
+fs.writeFileSync(path.join(ROOT, `worker/${OUT}.bin`), bytes);
 const meta = { page: { num: page.ref.objectNumber, dict: pageDict }, size, root, info, startxref, slots: Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, { ...v, color: hex(v.color).map((n) => Math.round(n * 1000) / 1000) }])), fonts: fontsMeta };
-fs.writeFileSync(path.join(ROOT, COURSE ? 'worker/course-cert-template.json' : 'worker/cert-template.json'), JSON.stringify(meta));
+fs.writeFileSync(path.join(ROOT, `worker/${OUT}.json`), JSON.stringify(meta));
 console.log(`Template ${bytes.length} bytes, page object ${page.ref.objectNumber}, next object ${size}`);

@@ -27,6 +27,8 @@ import { beacon } from './metrics.js';
 import { serveMedia } from './media.js';
 import { handleStripe } from './bookings.js';
 import { courseFeedbackRoute, courseCertificateRoute, courseMailSweep } from './course-delegates.js';
+import { courseKey, recordSignup, deliverVolunteer, volunteerSweep, volunteerFeedbackRoute, volunteerCertificateRoute, courseVolunteersHtml, volunteerAdminPost, volunteersReady, deleteSignupStmts } from './course-volunteers.js';
+import { deliver as deliverNotices } from './notify.js';
 import { businessRoute } from './business.js';
 import { confirmListingPage, confirmListingPost } from './verification/directory-review.js';
 //
@@ -138,7 +140,13 @@ const asset = async (env, req, path, status) => {
 
 const clip = (v, n) => String(v || '').trim().slice(0, n);
 
-async function saveVolunteer(env, form) {
+// A sign-up from /volunteer/. Course dates come as "slug@YYYY-MM-DD" (since 17 December 2026): each becomes a request
+// for the team to confirm (worker/course-volunteers.js), and the dates column keeps their readable names as before.
+// Anything else ticked ("Any date", or a date from a form cached before then) is kept as text.
+async function saveVolunteer(env, form, ctx) {
+  const picked = form.getAll('dates').map((x) => clip(x, 120)).filter(Boolean).slice(0, 20);
+  const keys = [], other = [];
+  for (const x of picked) { const k = courseKey(x); if (k) { if (!keys.some((y) => y.slug === k.slug && y.date === k.date)) keys.push(k); } else if (!/@\d{4}-\d{2}-\d{2}$/.test(x)) other.push(clip(x, 80)); }
   const d = {
     first: clip(form.get('first_name'), 80),
     last: clip(form.get('last_name'), 80),
@@ -147,15 +155,22 @@ async function saveVolunteer(env, form) {
     status: clip(form.get('status'), 80),
     org: clip(form.get('organisation'), 160),
     year: clip(form.get('year'), 40),
-    dates: form.getAll('dates').map((x) => clip(x, 80)).filter(Boolean).slice(0, 20).join('; '),
+    dates: [...keys.map((k) => k.label), ...other].join('; '),
+    other: other.join('; '),
     notes: clip(form.get('notes'), 1000),
     future: form.get('future_contact') ? 1 : 0,
     news: form.get('newsletter') ? 1 : 0,
   };
   const ok = d.first && d.last && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) && form.get('confirm_age') && form.get('confirm_scan') && form.get('confirm_findings') && form.get('confirm_privacy');
   if (!ok) return false;
-  await env.DB.prepare('INSERT INTO volunteers (first_name,last_name,email,phone,status,organisation,year,dates,notes,future_contact,newsletter) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+  const r = await env.DB.prepare('INSERT INTO volunteers (first_name,last_name,email,phone,status,organisation,year,dates,notes,future_contact,newsletter) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .bind(d.first, d.last, d.email, d.phone, d.status, d.org, d.year, d.dates, d.notes, d.future, d.news).run();
+  // The sign-up is saved first: a problem with the course requests or the emails never loses it.
+  try {
+    const out = await recordSignup(env, r.meta.last_row_id, d, keys);
+    const later = Promise.all([deliverNotices(env, out.notices), ...out.mail.map((id) => deliverVolunteer(env, id))]).catch((e) => console.warn('volunteer emails', e && e.message));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(later);
+  } catch (e) { console.warn('volunteer course request', e && e.message); }
   // Optional newsletter: Zoho sends its own confirmation email before adding them.
   if (d.news) await zohoSubscribe(env, { email: d.email, first: d.first, role: d.status, source: 'Volunteer sign-up' });
   return true;
@@ -194,7 +209,7 @@ async function volunteersHtml(env) {
       <form method="post"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="action" value="contacted"><button class="btn btn-ghost small" type="submit">${r.contacted ? 'Mark not contacted' : 'Mark contacted'}</button></form>
       <form method="post" onsubmit="return confirm(this.dataset.confirm)" data-confirm="Delete ${esc(r.first_name)} ${esc(r.last_name)} permanently?"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="action" value="delete"><button class="btn btn-ghost small danger" type="submit">Delete</button></form>
     </td></tr>`).join('');
-  return `<h2 class="display" style="font-size:34px;margin:0 0 8px">Volunteers</h2>` + (results.length
+  return `<h2 class="display" style="font-size:34px;margin:0 0 8px">Volunteers</h2>` + (await courseVolunteersHtml(env)) + (results.length
     ? `<p class="admin-summary">${results.length} volunteer${results.length === 1 ? '' : 's'}, ${results.filter((r) => !r.contacted).length} not yet contacted. <a class="text-link" href="/admin/volunteers/export.csv">Download as spreadsheet (CSV)</a></p>
        <div class="table-wrap"><table class="table admin-table"><thead><tr><th scope="col">Signed up</th><th scope="col">Name and contact</th><th scope="col">Role</th><th scope="col">Dates</th><th scope="col">Notes</th><th scope="col">Future contact</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
     : '<div class="empty-dates"><div><h3>No volunteers yet</h3><p>Sign-ups appear here as soon as someone submits the form at /volunteer/.</p></div></div>');
@@ -300,11 +315,19 @@ async function adminRoute(req, env, ctx, url, p, s, who = null) {
     if (req.method === 'POST') {
       const f = await req.formData();
       const id = Number(f.get('id'));
-      if (id && f.get('action') === 'delete') { await env.DB.prepare('DELETE FROM volunteers WHERE id = ?').bind(id).run(); await record('volunteer.delete', {}, 'volunteer', id); }
+      const action = String(f.get('action') || '');
+      // Course volunteers (worker/course-volunteers.js): confirm, reserve list, places, emails, add by hand.
+      if (action.startsWith('vol_')) {
+        const m = await volunteerAdminPost(env, f);
+        await record(`volunteer.${action}`, { kind: clip(f.get('kind') || f.get('status'), 20) }, 'course_volunteer', Number(f.get('id')) || null);
+        return redirect('/admin/volunteers/' + (m ? '?m=' + encodeURIComponent(m) : ''));
+      }
+      if (id && action === 'delete') { await env.DB.batch([...((await volunteersReady(env)) ? deleteSignupStmts(env, id) : []), env.DB.prepare('DELETE FROM volunteers WHERE id = ?').bind(id)]); await record('volunteer.delete', {}, 'volunteer', id); }
       if (id && f.get('action') === 'contacted') { await env.DB.prepare('UPDATE volunteers SET contacted = 1 - contacted WHERE id = ?').bind(id).run(); await record('volunteer.contacted', {}, 'volunteer', id); }
       return redirect('/admin/volunteers/');
     }
-    return page(await volunteersHtml(env), 'volunteers');
+    const msg = clip(url.searchParams.get('m'), 300);
+    return page((msg ? `<p class="form-note" role="status" style="font-weight:600">${esc(msg)}</p>` : '') + (await volunteersHtml(env)), 'volunteers');
   }
 
   if (p === '/admin/logins/') {
@@ -439,7 +462,8 @@ export default {
   async scheduled(event, env, ctx) {
     // One cron, one job (worker/cron.js): 15 5 * * * runs the daily supervisor job, the hourly Tuesday cron the newsletter,
     // 4,14,24,34,44,54 * * * * the source monitoring (minutes 24 and 54: the course emails).
-    runScheduled(event, env, ctx, { dailyLifecycle, scheduledNewsletter, monitorRun, courseMail: (e) => courseMailSweep(e) });
+    // The volunteers' emails follow the delegates' (worker/course-volunteers.js).
+    runScheduled(event, env, ctx, { dailyLifecycle, scheduledNewsletter, monitorRun, courseMail: async (e) => { await courseMailSweep(e); await volunteerSweep(e); } });
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -479,7 +503,9 @@ export default {
     if (p.startsWith('/api/app/')) return req.method === 'OPTIONS' ? preflight(req) : withNative(req, await handleApp(req, env, ctx));
     // Course days (worker/course-delegates.js): a delegate's private feedback form, and certificates of attendance.
     if (p === '/course-feedback' || p.startsWith('/course-feedback/')) return courseFeedbackRoute(req, env, ctx);
-    if (p.startsWith('/elearning/certificate/') || p === '/elearning/verify/') { const r = await courseCertificateRoute(req, env); if (r) return r; }
+    // Volunteer scanning models (worker/course-volunteers.js): their own feedback form and Certificate of Attendance (Volunteer).
+    if (p === '/volunteer-feedback' || p.startsWith('/volunteer-feedback/')) return volunteerFeedbackRoute(req, env, ctx);
+    if (p.startsWith('/elearning/certificate/') || p === '/elearning/verify/') { const r = (await volunteerCertificateRoute(req, env)) || (await courseCertificateRoute(req, env)); if (r) return r; }
     // Certificate PDFs are public by code; the store apps fetch them to save or share.
     if (/^\/elearning\/certificate\/[A-Z0-9-]+\.pdf$/.test(p) && req.method === 'GET') return withNative(req, await handleAcademy(req, env, ctx));
     // Weekly Pearl email pages as Zoho imports them (worker/newsletter.js issuePage): the built page, month of sending.
@@ -575,7 +601,7 @@ export default {
     if (!(await session(env, req, 'v'))) return redirect('/volunteer/login/');
 
     if (p === '/volunteer/' && req.method === 'POST') {
-      const saved = await saveVolunteer(env, await req.formData());
+      const saved = await saveVolunteer(env, await req.formData(), ctx);
       return redirect(saved ? '/volunteer/thanks/' : '/volunteer/?error=1');
     }
     if (p === '/volunteer/' || p === '/volunteer/thanks/') return asset(env, req, p);

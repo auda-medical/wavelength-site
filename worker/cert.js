@@ -51,7 +51,8 @@ function place(meta, slot, text) {
   return `BT ${meta.fonts[font].res} ${size} Tf ${s.color.join(' ')} rg 1 0 0 1 ${x.toFixed(2)} ${s.y.toFixed(2)} Tm <${hexs}> Tj ET`;
 }
 
-// d: { name, module, score, cpdHours, date (YYYY-MM-DD), code, line }. line: the text under the module, for a course
+// d: { name, module, score, cpdHours, date (YYYY-MM-DD), code, line, box }. box: text for the first box instead of the CPD
+// hours (the volunteer certificate prints its role there, worker/course-volunteers.js). line: the text under the module, for a course
 // certificate (worker/course-delegates.js); the Academy's is fixed. cpdHours null or 0: a dash.
 export function stampCertificate(template, meta, d) {
   const tpl = new Uint8Array(template);
@@ -62,7 +63,7 @@ export function stampCertificate(template, meta, d) {
     place(meta, 'name', d.name),
     place(meta, 'module', d.module),
     place(meta, 'scoreLine', d.line || 'and passed the final assessment.'),
-    place(meta, 'cpd', hours ? `${unit(hours, 'hour', 'hours')} · ${unit(hours, 'credit', 'credits')}` : '–'),
+    place(meta, 'cpd', d.box ? d.box : hours ? `${unit(hours, 'hour', 'hours')} · ${unit(hours, 'credit', 'credits')}` : '–'),
     place(meta, 'date', date),
     place(meta, 'code', d.code),
     place(meta, 'codeFooter', `Code ${d.code}`),

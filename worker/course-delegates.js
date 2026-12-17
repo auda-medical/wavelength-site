@@ -134,7 +134,8 @@ const isLive = async (env, id) => !!(await env.DB.prepare(`SELECT d.id FROM cour
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 // 'sent', 'refused' (safe to retry), 'unknown' (no answer: it may have gone, so not retried), 'off' (no token).
 // From bookings@; if the provider refuses that sender, once more from the Academy address every other email uses.
-async function send(env, d, m, attachments) {
+// Also used for volunteers' emails (worker/course-volunteers.js).
+export async function send(env, d, m, attachments) {
   if (!env.ZEPTOMAIL_TOKEN) return { result: 'off', why: 'Email not set up (ZEPTOMAIL_TOKEN missing)' };
   const token = env.ZEPTOMAIL_TOKEN.replace(/^Zoho-enczapikey\s+/i, '');
   let why = '';
@@ -184,6 +185,10 @@ async function coming(env, slug, date) {
   const { results = [] } = await env.DB.prepare(`SELECT d.id, d.name, d.email${x ? ", COALESCE(x.needs, '') AS needs, COALESCE(x.phone, '') AS phone, COALESCE(x.role, '') AS role" : ", '' AS needs, '' AS phone, '' AS role"} FROM course_delegates d ${x ? 'LEFT JOIN course_delegate_details x ON x.delegate_id = d.id' : ''} WHERE d.course_slug = ? AND d.course_date = ? AND ${LIVE} ORDER BY d.id`).bind(slug, date).all();
   return results;
 }
+// Confirmed volunteer scanning models on a date (migration 0023, worker/course-volunteers.js); none before it.
+async function volunteersOn(env, slug, date) {
+  try { return (await env.DB.prepare("SELECT name, email, phone FROM course_volunteers WHERE course_slug = ? AND course_date = ? AND status = 'confirmed' ORDER BY id").bind(slug, date).all()).results || []; } catch { return []; }
+}
 const upcoming = async (env, today) => (await env.DB.prepare("SELECT DISTINCT course_slug, course_date, course_title FROM course_delegates WHERE course_date >= ? ORDER BY course_date").bind(today).all()).results || [];
 // The owner's summary for the venue and the caterer, a week before the course and again three days before: each once.
 async function briefs(env, now) {
@@ -196,7 +201,7 @@ async function briefs(env, now) {
     if (await env.DB.prepare('SELECT 1 AS x FROM notification_log WHERE key = ?').bind(key).first()) continue;
     const people = await coming(env, c.course_slug, c.course_date);
     if (!people.length) continue;
-    await queueStmt(env, { key, kind: 'course_brief', to: BOOKINGS, toName: 'Wavelength', data: { course: c.course_title, when: longDate(c.course_date), people: people.map(({ name, email, needs, phone, role }) => ({ name: name || email, needs, phone, role })) } }).run();
+    await queueStmt(env, { key, kind: 'course_brief', to: BOOKINGS, toName: 'Wavelength', data: { course: c.course_title, when: longDate(c.course_date), people: people.map(({ name, email, needs, phone, role }) => ({ name: name || email, needs, phone, role })), volunteers: (await volunteersOn(env, c.course_slug, c.course_date)).map((v) => ({ name: v.name || v.email, phone: v.phone })) } }).run();
     await deliverNotice(env, [key]);
   }
 }
@@ -359,6 +364,7 @@ export async function comingHtml(env, now = Date.now()) {
     <p><b>${people.length} ${people.length === 1 ? 'delegate' : 'delegates'} coming.</b></p>
     <p><b>Dietary and access needs:</b>${told.length ? '' : ' nobody has told us any.'}</p>${told.length ? `<ul>${told.map((p) => `<li><b>${called(p)}:</b> ${esc(p.needs)}</li>`).join('')}</ul>` : ''}
     ${quiet.length ? `<p class="biz-note">Left it blank: ${quiet.map(called).join(', ')}.</p>` : ''}
+    ${((vols) => `<p><b>Volunteers confirmed:</b> ${vols.length ? vols.map((v) => `${esc(v.name || v.email)}${v.phone ? ` (${esc(v.phone)})` : ''}`).join(', ') : 'none yet'}. <a class="text-link" href="/admin/volunteers/">Manage volunteers</a></p>`)(await volunteersOn(env, c.course_slug, c.course_date))}
     <div class="biz-tw"><table><thead><tr><th scope="col">Delegate</th><th scope="col">Job and workplace</th><th scope="col">Phone</th><th scope="col">Email</th><th scope="col">Dietary, access or other notes</th></tr></thead><tbody>${people.map((p) => `<tr><td><b>${called(p)}</b></td><td>${esc(p.role) || '–'}</td><td>${esc(p.phone) || '–'}</td><td>${esc(p.email)}</td><td>${p.needs ? `<b>${esc(p.needs)}</b>` : 'Left blank'}</td></tr>`).join('')}</tbody></table></div></section>`);
   }
   return `<h3>Who is coming</h3>${cards.join('') || '<p class="biz-empty">No delegates booked on a course still to run.</p>'}${cards.length ? '<p class="biz-note">You are emailed this summary 7 days and 3 days before each course. If someone tells you about their needs by email or phone, add it under Delegates, further down.</p>' : ''}`;

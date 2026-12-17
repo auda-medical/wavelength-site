@@ -43,8 +43,8 @@ test('every form action of every section is declared under that section, and not
     for (const a of found) assert.ok(a in POST_ROUTES[path], `undeclared action ${a} on ${path}`);
     for (const a of Object.keys(POST_ROUTES[path])) assert.ok(found.has(a), `declared action ${a} on ${path} is not in the code`);
   }
-  // index.js: volunteers, logins and Academy forms.
-  const idx = actionsIn(src('index.js'));
+  // index.js: volunteers, logins and Academy forms; the course volunteers' forms render in course-volunteers.js.
+  const idx = new Set([...actionsIn(src('index.js')), ...actionsIn(src('course-volunteers.js'))]);
   const idxRoutes = ['/admin/volunteers/', '/admin/logins/', '/admin/academy/'];
   for (const a of idx) assert.ok(idxRoutes.some((r) => a in POST_ROUTES[r]), `undeclared index.js action ${a}`);
   for (const r of idxRoutes) for (const a of Object.keys(POST_ROUTES[r])) assert.ok(idx.has(a), `stale ${r} ${a}`);
