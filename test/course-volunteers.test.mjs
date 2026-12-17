@@ -51,7 +51,7 @@ async function setup({ status = () => 200, skip = [] } = {}) {
   t.login = async (at, username, password) => (await t.go(at, { form: { username, password } })).headers.get('Set-Cookie').split(';')[0];
   return t;
 }
-const SIGNUP = { first_name: 'Vera', last_name: 'Volunteer', email: 'Vera@Example.com', phone: '07700 900111', status: 'Medical student', organisation: 'Test University', year: 'Year 4', notes: 'Can stay late', confirm_age: 'yes', confirm_scan: 'yes', confirm_findings: 'yes', confirm_privacy: 'yes' };
+const SIGNUP = { first_name: 'Vera', last_name: 'Volunteer', email: 'Vera@Example.com', phone: '07700 900111', notes: 'Can stay late', confirm_age: 'yes', confirm_scan: 'yes', confirm_findings: 'yes', confirm_privacy: 'yes' };
 const signUp = async (t, extra = {}) => {
   const cookie = await t.login('/volunteer/login/', 'volunteer', VOL_PW);
   return t.go('/volunteer/', { cookie, form: { ...SIGNUP, ...extra } });
@@ -78,7 +78,7 @@ test('choosing a course date saves a request, emails the volunteer a receipt and
   assert.equal(s.dates, 'Volunteer Test Course, Monday 4 March 2030; Volunteer Test Course, Monday 1 April 2030; Any date: contact me when dates are set');
   const rows = (await t.env.DB.prepare('SELECT * FROM course_volunteers ORDER BY id').all()).results;
   assert.deepEqual(rows.map((x) => [x.course_date, x.status, x.signup_id, x.name, x.email, x.venue]), [['2030-03-04', 'requested', s.id, 'Vera Volunteer', 'vera@example.com', 'Test Hospital'], ['2030-04-01', 'requested', s.id, 'Vera Volunteer', 'vera@example.com', 'Other Hospital']]);
-  assert.equal(rows[0].role, 'Medical student, Year 4, Test University');
+  assert.equal(rows[0].role, '', 'role, organisation and year are no longer asked');
   assert.equal(t.out.length, 1, 'one receipt for the whole sign-up');
   const m = t.out[0];
   assert.equal(m.to[0].email_address.address, 'vera@example.com');
@@ -92,7 +92,7 @@ test('choosing a course date saves a request, emails the volunteer a receipt and
   assert.equal(t.owner.length, 1);
   const a = t.owner[0];
   assert.match(a.subject, /^New volunteer: Vera Volunteer for Volunteer Test Course, Monday 4 March 2030/);
-  for (const x of [/waiting for you to confirm, 0 of 6 places confirmed/, /Any date/, /Medical student, Year 4, Test University/, /07700 900111/, /Can stay late/, /\/admin\/volunteers\//]) assert.match(a.htmlbody, x);
+  for (const x of [/waiting for you to confirm, 0 of 6 places confirmed/, /Any date/, /07700 900111/, /Can stay late/, /\/admin\/volunteers\//]) assert.match(a.htmlbody, x);
 });
 
 test('a date not on the website, a past date, "any date" alone and a repeat sign-up', async () => {
@@ -240,7 +240,7 @@ test('a confirmation without needs asks for them; deleting a sign-up deletes its
 test('a volunteer added by hand after the course still gets the feedback link and a certificate', async () => {
   const t = await setup();
   const after = DAY + 20 * HOUR;
-  assert.match(await act(t, { action: 'vol_add', course: KEY, name: 'Late Larry', email: 'larry@example.com', role: 'Nursing student', status: 'confirmed', notify: 'yes' }, after), /course has finished, so no confirmation email/);
+  assert.match(await act(t, { action: 'vol_add', course: KEY, name: 'Late Larry', email: 'larry@example.com', status: 'confirmed', notify: 'yes' }, after), /course has finished, so no confirmation email/);
   assert.match(await act(t, { action: 'vol_add', course: KEY, name: 'Late Larry', email: 'LARRY@example.com', status: 'confirmed' }, after), /already a volunteer on this date/);
   assert.equal(t.out.length, 0);
   await volunteerSweep(t.env, after);
@@ -425,6 +425,43 @@ test('volunteer greetings use the first name; the form\'s word choices size to t
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../src/assets/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.rate-row\.rate-words\{display:flex;flex-wrap:wrap;max-width:none\}\.rate-words span\{min-width:56px;padding:0 18px;white-space:nowrap/);
+});
+
+test('the form needs a best contact number and all four ticks, on the page and in the Worker; role, organisation and year are gone', async () => {
+  const t = await setup();
+  for (const miss of [{ phone: '' }, { phone: '12345' }, { confirm_age: '' }, { confirm_scan: '' }, { confirm_findings: '' }, { confirm_privacy: '' }, { email: 'not-an-email' }, { first_name: '' }]) {
+    const r = await signUp(t, { dates: KEY, ...miss });
+    assert.equal(r.headers.get('Location'), '/volunteer/?error=1', JSON.stringify(miss));
+  }
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM volunteers')).n, 0, 'nothing saved');
+  assert.equal(t.out.length + t.owner.length, 0, 'nothing sent');
+  // Old forms that still send the removed fields: ignored.
+  await signUp(t, { dates: KEY, status: 'Medical student', organisation: 'Uni', year: 'Year 4' });
+  const v = await one(t.env, 'SELECT status, organisation, year FROM volunteers');
+  assert.deepEqual([v.status, v.organisation, v.year], ['', '', '']);
+  assert.doesNotMatch(t.owner[0].htmlbody, /Role:|Medical student/);
+  const { readFileSync, existsSync } = await import('node:fs');
+  const built = new URL('../dist/volunteer/index.html', import.meta.url);
+  if (existsSync(built)) {
+    const page = readFileSync(built, 'utf8');
+    assert.match(page, /<label>Best contact number<input name="phone" type="tel" autocomplete="tel" required maxlength="40"><\/label>/);
+    for (const n of ['confirm_age', 'confirm_scan', 'confirm_findings', 'confirm_privacy']) assert.match(page, new RegExp(`name="${n}" value="yes" required`), n);
+    assert.doesNotMatch(page, /name="status"|name="organisation"|name="year"/);
+    assert.match(page, /What volunteering involves/);
+    assert.match(page, /In total, you are scanned for no more than about 4 hours across the day\./);
+    assert.match(page, /including any area you would rather not have scanned \(optional\)/);
+  }
+});
+
+test('the emails describe the day as the volunteer page does', () => {
+  const v = { name: 'A', first_name: 'A', course_slug: C.slug, course_date: '2030-03-04', course_title: C.title, venue: 'Test Hospital', email: 'a@b.c' };
+  for (const k of ['received', 'confirm']) {
+    const m = composeVolunteer(v, k);
+    assert.match(m.text, /abdomen, chest and neck, and your legs for one session/, k);
+    assert.match(m.text, /Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time\./, k);
+    assert.doesNotMatch(m.text, /heart and neck|expose your abdomen/, k);
+  }
+  assert.match(composeVolunteer(v, 'confirm').text, /What to wear: A two-piece outfit, such as loose trousers or shorts and a vest top or T-shirt\.\n/);
 });
 
 test('the emails say nothing they should not, and the receipt reads well for one date', () => {

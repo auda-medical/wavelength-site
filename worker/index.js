@@ -152,9 +152,10 @@ async function saveVolunteer(env, form, ctx) {
     last: clip(form.get('last_name'), 80),
     email: clip(form.get('email'), 160).toLowerCase(),
     phone: clip(form.get('phone'), 40),
-    status: clip(form.get('status'), 80),
-    org: clip(form.get('organisation'), 160),
-    year: clip(form.get('year'), 40),
+    // Role, organisation and year are no longer asked (owner, 17 Dec 2026): the columns stay, empty for new sign-ups.
+    status: '',
+    org: '',
+    year: '',
     dates: [...keys.map((k) => k.label), ...other].join('; '),
     other: other.join('; '),
     notes: clip(form.get('notes'), 1000),
@@ -162,7 +163,7 @@ async function saveVolunteer(env, form, ctx) {
     future: form.get('future_contact') ? 1 : 0,
     news: form.get('newsletter') ? 1 : 0,
   };
-  const ok = d.first && d.last && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) && form.get('confirm_age') && form.get('confirm_scan') && form.get('confirm_findings') && form.get('confirm_privacy');
+  const ok = d.first && d.last && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) && (d.phone.match(/\d/g) || []).length >= 7 && form.get('confirm_age') && form.get('confirm_scan') && form.get('confirm_findings') && form.get('confirm_privacy');
   if (!ok) return false;
   const r = await env.DB.prepare('INSERT INTO volunteers (first_name,last_name,email,phone,status,organisation,year,dates,notes,future_contact,newsletter) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .bind(d.first, d.last, d.email, d.phone, d.status, d.org, d.year, d.dates, d.notes, d.future, d.news).run();
@@ -173,7 +174,7 @@ async function saveVolunteer(env, form, ctx) {
     if (ctx && ctx.waitUntil) ctx.waitUntil(later);
   } catch (e) { console.warn('volunteer course request', e && e.message); }
   // Optional newsletter: Zoho sends its own confirmation email before adding them.
-  if (d.news) await zohoSubscribe(env, { email: d.email, first: d.first, role: d.status, source: 'Volunteer sign-up' });
+  if (d.news) await zohoSubscribe(env, { email: d.email, first: d.first, source: 'Volunteer sign-up' });
   return true;
 }
 
