@@ -14,7 +14,7 @@ import {
 } from './accounts.js';
 import { trustReady, grantTrust, checkTrust, useTrustStmts, revokeTrustStmts, listTrusted, forgetTrusted, clearTrustCookie, TRUST_DAYS } from './trust.js';
 import { adminPasswordProblem, checkAdminPassword, sameString, sha256Hex, otpauthUrl } from './crypto.js';
-import { permissionFor, permissionsOf, can, ROLES, SWITCHABLE, REAUTH_PERMISSIONS, REAUTH_MINUTES } from './permissions.js';
+import { permissionFor, UPLOADS, permissionsOf, can, ROLES, SWITCHABLE, REAUTH_PERMISSIONS, REAUTH_MINUTES } from './permissions.js';
 import * as P from './pages.js';
 
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
@@ -147,9 +147,14 @@ export async function gate(req, env, url, p, H) {
   let action = '';
   if (req.method === 'POST') {
     if (!sameOrigin(req, url)) return H.forbidden();
-    const f = await req.clone().formData();
-    if (!csrfOk(f, cur.session)) return H.forbidden();
-    action = String(f.get('action') || '');
+    if (Object.prototype.hasOwnProperty.call(UPLOADS, p)) {
+      if (!sameString(String(req.headers.get('X-WL-CSRF') || ''), cur.session.csrf)) return H.forbidden();
+      action = UPLOADS[p];
+    } else {
+      const f = await req.clone().formData();
+      if (!csrfOk(f, cur.session)) return H.forbidden();
+      action = String(f.get('action') || '');
+    }
   }
   const perm = permissionFor(req.method, p, action);
   if (!perm || !can(cur.account, perm)) {

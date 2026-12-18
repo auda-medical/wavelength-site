@@ -26,6 +26,10 @@ export function courseInfo(slug, date, courses = SITE.courses || []) {
   return { title: c.title, start: c.registration || '08:30', end: c.end || '17:00', volunteerArrival: c.volunteerArrival || null, cpd: c.cpdHours ?? null, sessions: c.sessions || [], venue: d.venue, address: d.address || d.city || '' };
 }
 
+// SQL for a course_delegates row d: whether this person should hear from us or hold a certificate. Booked, and the Stripe
+// booking (if any) neither refunded in full, cancelled nor marked "Did not attend" on the Courses tab.
+export const LIVE = "d.status = 'booked' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.stripe_session = d.stripe_session AND (b.status IN ('refunded', 'cancelled') OR b.attended = 0))";
+
 // Volunteer scanning models a course date needs until the team sets another number on the Volunteers page. Owner,
 // 17 Dec 2026: at least 6 per date. The owner may confirm more; fewer is flagged in the course briefs and on the admin pages.
 export const VOLUNTEER_PLACES = 6;

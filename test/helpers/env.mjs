@@ -18,7 +18,8 @@ class Stmt {
     const r = st.run(...this.args);
     return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
   }
-  _sync() { return this.db.prepare(this.sql).run(...this.args); }
+  // In a batch, as D1: a SELECT gives its rows, anything else what it changed.
+  _sync() { return /^\s*select\b/i.test(this.sql) ? { results: this.db.prepare(this.sql).all(...this.args).map((r) => ({ ...r })) } : this.db.prepare(this.sql).run(...this.args); }
 }
 class D1 {
   // skip: migration file names to leave out, to test the Worker against a database that has not had them yet.
@@ -31,15 +32,15 @@ class D1 {
   prepare(sql) { return new Stmt(this.db, sql); }
   async batch(stmts) {
     this.db.exec('BEGIN');
-    try { const out = stmts.map((s) => s._sync()); this.db.exec('COMMIT'); return out.map((r) => ({ meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } })); }
+    try { const out = stmts.map((s) => s._sync()); this.db.exec('COMMIT'); return out.map((r) => (r.results ? { results: r.results, meta: { changes: 0 } } : { results: [], meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } })); }
     catch (e) { this.db.exec('ROLLBACK'); throw e; }
   }
   async exec(sql) { this.db.exec(sql); }
 }
 class KV {
   constructor() { this.m = new Map(); }
-  async get(k, type) { const v = this.m.get(k); if (v == null) return null; return type === 'json' ? JSON.parse(v) : v; }
-  async put(k, v) { this.m.set(k, typeof v === 'string' ? v : v); }
+  async get(k, type) { const v = this.m.get(k); if (v == null) return null; return type === 'json' ? JSON.parse(v) : type === 'stream' ? new Response(v).body : v; }
+  async put(k, v) { this.m.set(k, v instanceof ReadableStream ? new Uint8Array(await new Response(v).arrayBuffer()) : v); }
   async delete(k) { this.m.delete(k); }
 }
 // An R2 stand-in (put, get with .body and .arrayBuffer(), delete, list by prefix) for the photo backup (D-118).

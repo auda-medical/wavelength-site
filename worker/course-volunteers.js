@@ -224,15 +224,18 @@ ${review ? `<div style="${P}"><b style="color:#0F1E33;">Would you leave us a Goo
 const SENDABLE = { received: (s) => s !== 'cancelled' && s !== 'declined', reserve: (s) => s === 'reserve', confirm: (s) => s === 'confirmed', feedback: (s) => s === 'confirmed', reminder: (s) => s === 'confirmed', certificate: (s) => s === 'confirmed' };
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
-// Sends one course_volunteer_mail row, claimed first so two runs never send the same email.
+// Sends one course_volunteer_mail row, claimed first so two runs never send the same email. The claim and the volunteer
+// are read in one batch: on the Workers free plan one run may make only 50 database calls.
 export async function deliverVolunteer(env, mailId, now = Date.now()) {
-  const claim = await env.DB.prepare("UPDATE course_volunteer_mail SET status = 'sending', tries = tries + 1, updated_at = datetime('now') WHERE id = ? AND status IN ('queued', 'failed')").bind(mailId).run();
+  const [claim, row] = await env.DB.batch([
+    env.DB.prepare("UPDATE course_volunteer_mail SET status = 'sending', tries = tries + 1, updated_at = datetime('now') WHERE id = ? AND status IN ('queued', 'failed')").bind(mailId),
+    env.DB.prepare('SELECT v.*, m.kind AS mail_kind FROM course_volunteer_mail m JOIN course_volunteers v ON v.id = m.volunteer_id WHERE m.id = ?').bind(mailId),
+  ]);
   if (!(claim.meta && claim.meta.changes)) return 'skipped';
   const set = (status, error = null) => env.DB.prepare("UPDATE course_volunteer_mail SET status = ?, error = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END, updated_at = datetime('now') WHERE id = ?").bind(status, error, status, mailId).run();
-  let msg, v, attachments;
+  const v = (row.results || [])[0], m = { kind: v && v.mail_kind };
+  let msg, attachments;
   try {
-    const m = await env.DB.prepare('SELECT * FROM course_volunteer_mail WHERE id = ?').bind(mailId).first();
-    v = await env.DB.prepare('SELECT * FROM course_volunteers WHERE id = ?').bind(m.volunteer_id).first();
     if (!v || !SENDABLE[m.kind] || !SENDABLE[m.kind](v.status)) { await set('held', `Not sent: the volunteer is ${v ? v.status : 'not found'}`); return 'held'; }
     if (m.kind === 'confirm') v.needs = await needsOf(env, v.id);
     const dates = m.kind === 'received' && v.signup_id ? ((await env.DB.prepare('SELECT course_title, course_date, venue FROM course_volunteers WHERE signup_id = ? ORDER BY course_date').bind(v.signup_id).all()).results || []) : [];
@@ -267,10 +270,13 @@ export async function volunteerSweep(env, now = Date.now()) {
     if (!finished(c.course_slug, c.course_date, now)) continue;
     await env.DB.prepare("INSERT OR IGNORE INTO course_volunteer_mail (volunteer_id, kind) SELECT v.id, 'feedback' FROM course_volunteers v WHERE v.course_slug = ? AND v.course_date = ? AND v.status = 'confirmed' AND NOT EXISTS (SELECT 1 FROM course_volunteer_feedback f WHERE f.volunteer_id = v.id)").bind(c.course_slug, c.course_date).run();
   }
-  await env.DB.prepare("INSERT OR IGNORE INTO course_volunteer_mail (volunteer_id, kind) SELECT v.id, 'reminder' FROM course_volunteers v JOIN course_volunteer_mail m ON m.volunteer_id = v.id AND m.kind = 'feedback' WHERE m.status = 'sent' AND m.sent_at <= ? AND v.course_date >= ? AND v.status = 'confirmed' AND NOT EXISTS (SELECT 1 FROM course_volunteer_feedback f WHERE f.volunteer_id = v.id)").bind(sqlTime(now - 3 * 864e5), since).run();
-  await env.DB.prepare("UPDATE course_volunteer_mail SET status = 'held', error = 'Feedback already received' WHERE kind IN ('feedback', 'reminder') AND status IN ('queued', 'failed') AND volunteer_id IN (SELECT volunteer_id FROM course_volunteer_feedback)").run();
-  await env.DB.prepare("UPDATE course_volunteer_mail SET status = 'unknown', error = 'Interrupted while sending' WHERE status = 'sending' AND updated_at < ?").bind(sqlTime(now - 30 * 60e3)).run();
-  const { results: due = [] } = await env.DB.prepare("SELECT id FROM course_volunteer_mail WHERE status IN ('queued', 'failed') AND tries < ? ORDER BY id LIMIT 8").bind(MAX_TRIES).all();
+  const tidy = await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO course_volunteer_mail (volunteer_id, kind) SELECT v.id, 'reminder' FROM course_volunteers v JOIN course_volunteer_mail m ON m.volunteer_id = v.id AND m.kind = 'feedback' WHERE m.status = 'sent' AND m.sent_at <= ? AND v.course_date >= ? AND v.status = 'confirmed' AND NOT EXISTS (SELECT 1 FROM course_volunteer_feedback f WHERE f.volunteer_id = v.id)").bind(sqlTime(now - 3 * 864e5), since),
+    env.DB.prepare("UPDATE course_volunteer_mail SET status = 'held', error = 'Feedback already received' WHERE kind IN ('feedback', 'reminder') AND status IN ('queued', 'failed') AND volunteer_id IN (SELECT volunteer_id FROM course_volunteer_feedback)"),
+    env.DB.prepare("UPDATE course_volunteer_mail SET status = 'unknown', error = 'Interrupted while sending' WHERE status = 'sending' AND updated_at < ?").bind(sqlTime(now - 30 * 60e3)),
+    env.DB.prepare("SELECT id FROM course_volunteer_mail WHERE status IN ('queued', 'failed') AND tries < ? ORDER BY id LIMIT 6").bind(MAX_TRIES),
+  ]);
+  const due = tidy[tidy.length - 1].results || [];
   let sent = 0;
   for (const m of due) if ((await deliverVolunteer(env, m.id, now)) === 'sent') sent++;
   return { sent };

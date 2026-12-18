@@ -3,16 +3,19 @@
 //   Booking paid (worker/bookings.js)   the delegate is saved and the branded confirmation goes out at once; the owner is
 //                                       emailed who booked and what they need (bookingAlert)
 //   7 and 3 days before the course      the owner is emailed who is coming and their dietary and access needs (briefs)
+//   14 days before, or on a later booking  the joining instructions, once the owner has approved the date (worker/joining.js)
 //   Course day, from the finish time    an email with the delegate's own feedback link (courseMailSweep, worker/cron.js)
 //   Three days later                    one reminder, if the form has not come back
 //   Feedback form sent                  the certificate of attendance is emailed with the PDF attached
+// GET /course-reading/<id>-<signature>/          the reading pack of the delegate's date: opens only with their own link
 // GET, POST /course-feedback/<id>-<signature>/   the form: not linked, not indexed, opens only with a delegate's link
 // /elearning/certificate/WL-CRS-....(.pdf)        the certificate, public by code like Academy certificates
 import TEMPLATE from './course-cert-template.bin';
 import META from './course-cert-template.json';
 import { stampCertificate, unprintable } from './cert.js';
 import { queueStmt, deliver as deliverNotice } from './notify.js';
-import { ORIGIN, BOOKINGS, esc, longDate, plainDate, addDays, hoursText, reviewUrl, londonNow, courseInfo, compose, VOLUNTEER_PLACES, volunteerShortfall } from './course-mail.js';
+import { ORIGIN, BOOKINGS, esc, longDate, plainDate, addDays, hoursText, reviewUrl, londonNow, courseInfo, compose, LIVE, VOLUNTEER_PLACES, volunteerShortfall } from './course-mail.js';
+import { joiningReady, joiningSweep, oneStmt, gateOf, started, composeJoining, datePath } from './joining.js';
 
 const enc = new TextEncoder();
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
@@ -79,15 +82,16 @@ async function secret(env) {
 }
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' }[c]));
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
-export async function feedbackPath(env, id) {
-  return `/course-feedback/${id}-${b64u(await crypto.subtle.sign('HMAC', await secret(env), enc.encode(`course-feedback:${id}`)))}/`;
-}
-async function delegateFromPath(env, p) {
-  const m = p.match(/^\/course-feedback\/(\d{1,9})-([A-Za-z0-9_-]{43})\/?$/);
-  if (!m) return null;
+// area: course-feedback or course-reading. It is part of what is signed, so one link never opens the other page.
+const linkPath = async (env, area, id) => `/${area}/${id}-${b64u(await crypto.subtle.sign('HMAC', await secret(env), enc.encode(`${area}:${id}`)))}/`;
+export const feedbackPath = (env, id) => linkPath(env, 'course-feedback', id);
+export const readingPath = (env, id) => linkPath(env, 'course-reading', id);
+async function delegateFromPath(env, p, area = 'course-feedback') {
+  const m = p.match(/^\/([a-z-]+)\/(\d{1,9})-([A-Za-z0-9_-]{43})\/?$/);
+  if (!m || m[1] !== area) return null;
   let ok = false;
-  try { ok = await crypto.subtle.verify('HMAC', await secret(env), unb64u(m[2]), enc.encode(`course-feedback:${m[1]}`)); } catch { ok = false; }
-  return ok ? env.DB.prepare('SELECT * FROM course_delegates WHERE id = ?').bind(Number(m[1])).first() : null;
+  try { ok = await crypto.subtle.verify('HMAC', await secret(env), unb64u(m[3]), enc.encode(`${area}:${m[2]}`)); } catch { ok = false; }
+  return ok ? env.DB.prepare('SELECT * FROM course_delegates WHERE id = ?').bind(Number(m[2])).first() : null;
 }
 
 // ---------- Saving a delegate ----------
@@ -125,9 +129,6 @@ export async function bookingAlert(env, s, course) {
 }
 const queue = (env, id, kind) => env.DB.prepare('INSERT OR IGNORE INTO course_mail (delegate_id, kind) VALUES (?, ?)').bind(id, kind);
 
-// Whether this person should hear from us or hold a certificate: booked, and the Stripe booking (if any) neither
-// refunded in full, cancelled nor marked "Did not attend" on the Courses tab.
-const LIVE = "d.status = 'booked' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.stripe_session = d.stripe_session AND (b.status IN ('refunded', 'cancelled') OR b.attended = 0))";
 const isLive = async (env, id) => !!(await env.DB.prepare(`SELECT d.id FROM course_delegates d WHERE d.id = ? AND ${LIVE}`).bind(id).first());
 
 // ---------- Sending ----------
@@ -155,20 +156,28 @@ export async function send(env, d, m, attachments) {
   return { result: 'refused', why };
 }
 
-// Sends one course_mail row. The row is claimed first, so two runs never send the same email.
-export async function deliver(env, mailId, now = Date.now()) {
-  const claim = await env.DB.prepare("UPDATE course_mail SET status = 'sending', tries = tries + 1, updated_at = datetime('now') WHERE id = ? AND status IN ('queued', 'failed')").bind(mailId).run();
+// Sends one course_mail row. The row is claimed first, so two runs never send the same email. The claim and the
+// delegate are read in one batch: on the Workers free plan one run may make only 50 database calls.
+// dates: joining instructions already read in this run, by course date (courseMailSweep).
+export async function deliver(env, mailId, now = Date.now(), dates = new Map()) {
+  const x = await detailsReady(env);
+  const [claim, row] = await env.DB.batch([
+    env.DB.prepare("UPDATE course_mail SET status = 'sending', tries = tries + 1, updated_at = datetime('now') WHERE id = ? AND status IN ('queued', 'failed')").bind(mailId),
+    env.DB.prepare(`SELECT d.*, m.kind AS mail_kind, ${x ? "COALESCE(x.needs, '')" : "''"} AS needs, (${LIVE}) AS live FROM course_mail m JOIN course_delegates d ON d.id = m.delegate_id ${x ? 'LEFT JOIN course_delegate_details x ON x.delegate_id = d.id' : ''} WHERE m.id = ?`).bind(mailId),
+  ]);
   if (!(claim.meta && claim.meta.changes)) return 'skipped';
   const set = (status, error = null) => env.DB.prepare("UPDATE course_mail SET status = ?, error = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END, updated_at = datetime('now') WHERE id = ?").bind(status, error, status, mailId).run();
-  let msg, d, attachments;
+  const d = (row.results || [])[0], kind = d && d.mail_kind;
+  let msg, attachments;
   try {
-    const m = await env.DB.prepare('SELECT * FROM course_mail WHERE id = ?').bind(mailId).first();
-    d = await env.DB.prepare('SELECT * FROM course_delegates WHERE id = ?').bind(m.delegate_id).first();
-    if (d && m.kind === 'confirm' && (await detailsReady(env))) d.needs = (await env.DB.prepare('SELECT needs FROM course_delegate_details WHERE delegate_id = ?').bind(d.id).first('needs')) || '';
-    if (!d || !(await isLive(env, d.id))) { await set('held', 'Not attending: absent, cancelled or refunded'); return 'held'; }
-    msg = compose(d, m.kind, { now, link: m.kind === 'feedback' || m.kind === 'reminder' ? ORIGIN + (await feedbackPath(env, d.id)) : '' });
+    if (!d || !d.live) { await set('held', 'Not attending: absent, cancelled or refunded'); return 'held'; }
+    if (kind === 'joining') {
+      const r = await joiningMessage(env, d, now, dates);
+      if (r.held) { await set('held', r.held); return 'held'; }
+      msg = r.msg;
+    } else msg = compose(d, kind, { now, link: kind === 'feedback' || kind === 'reminder' ? ORIGIN + (await feedbackPath(env, d.id)) : '' });
     if (!msg) { await set('held', 'The course date is not on the website'); return 'held'; }
-    if (m.kind === 'certificate') attachments = [{ content: b64(certificatePdf(d)), mime_type: 'application/pdf', name: pdfName(d) }];
+    if (kind === 'certificate') attachments = [{ content: b64(certificatePdf(d)), mime_type: 'application/pdf', name: pdfName(d) }];
   } catch (e) {
     await set('failed', String((e && e.message) || e).slice(0, 400));
     return 'failed';
@@ -178,7 +187,42 @@ export async function deliver(env, mailId, now = Date.now()) {
   return result;
 }
 
+// The joining instructions for one delegate, or { held: why }. The approval is checked again here, at the last moment.
+async function joiningMessage(env, d, now, dates) {
+  if (!(await joiningReady(env))) return { held: 'Joining instructions need migration 0025' };
+  const k = `${d.course_slug}@${d.course_date}`;
+  if (!dates.has(k)) { const r = await oneStmt(env, d.course_slug, d.course_date).first(); dates.set(k, { r, gate: await gateOf(r) }); }
+  const { r, gate } = dates.get(k);
+  if (started(r || d, now)) return { held: 'The course has started' };
+  if (!gate.ready) return { held: 'Waiting for you to approve the joining instructions for this date' };
+  return { msg: composeJoining(d, r, { now, packUrl: r.reading && r.p_id ? ORIGIN + (await readingPath(env, d.id)) : '' }) };
+}
+
+// GET /course-reading/<id>-<signature>/: the pack approved for the delegate's date, streamed from KV, so a corrected
+// pack reaches links already sent as soon as it is approved. Not for someone who has cancelled or been refunded.
+export async function courseReadingRoute(req, env) {
+  const say = (status, t) => new Response(`${t} Email ${BOOKINGS} and we will help.`, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...HEAD } });
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: HEAD });
+  const ready = (await delegatesReady(env)) && (await joiningReady(env)) && !!env.SHARED_IMAGES;
+  const d = ready ? await delegateFromPath(env, new URL(req.url).pathname, 'course-reading') : null;
+  if (!d) return say(404, 'This reading pack opens only from the link in your joining instructions.');
+  if (!(await isLive(env, d.id))) return say(403, 'Our records say that this booking was cancelled.');
+  const p = await env.DB.prepare('SELECT p.* FROM joining_dates j JOIN joining_packs p ON p.id = j.approved_pack_id WHERE j.course_slug = ? AND j.course_date = ?').bind(d.course_slug, d.course_date).first();
+  return (p && (await packResponse(env, p, req.method))) || say(404, 'The reading pack is not available just now.');
+}
+// Streamed, never read into memory: a 4 MB file costs almost no CPU time.
+export async function packResponse(env, p, method = 'GET') {
+  const body = await env.SHARED_IMAGES.get(p.kv_key, 'stream');
+  if (!body) return null;
+  const headers = { ...HEAD, 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${p.file_name.replace(/[^\w .()-]/g, '')}"` };
+  if (method === 'HEAD') { await body.cancel(); return new Response(null, { headers }); }
+  return new Response(body, { headers });
+}
+
 const MAX_TRIES = 24;
+// Emails in one run. With the volunteers' six afterwards, the run stays inside the free plan's 50 database calls
+// (test/joining.test.mjs counts them).
+const PER_RUN = 8;
 // Who is coming to a course date, with what they need. Newest booking last.
 async function coming(env, slug, date) {
   const x = await detailsReady(env);
@@ -225,19 +269,24 @@ export async function courseMailSweep(env, now = Date.now()) {
     await env.DB.batch([env.DB.prepare('UPDATE course_delegates SET course_slug = ?, course_date = ?, course_title = ?, venue = ?, cpd_hours = ? WHERE id = ?').bind(x.course_slug, x.course_date, i.title, i.venue, i.cpd, x.id), queue(env, x.id, 'confirm')]);
   }
   try { await briefs(env, now); } catch (e) { console.warn('course brief', e && e.message); }
+  try { await joiningSweep(env, now, MAX_TRIES); } catch (e) { console.warn('joining instructions', e && e.message); }
   if (await detailsReady(env)) await env.DB.prepare("DELETE FROM course_delegate_details WHERE delegate_id IN (SELECT id FROM course_delegates WHERE course_date != '' AND course_date < ?)").bind(addDays(today, -30)).run();
   const { results: dates = [] } = await env.DB.prepare('SELECT DISTINCT course_slug, course_date FROM course_delegates WHERE course_date BETWEEN ? AND ?').bind(since, today).all();
   for (const c of dates) {
     if (!finished(c.course_slug, c.course_date, now)) continue;
     await env.DB.prepare(`INSERT OR IGNORE INTO course_mail (delegate_id, kind) SELECT d.id, 'feedback' FROM course_delegates d WHERE d.course_slug = ? AND d.course_date = ? AND ${LIVE} AND NOT EXISTS (SELECT 1 FROM course_feedback f WHERE f.delegate_id = d.id)`).bind(c.course_slug, c.course_date).run();
   }
-  await env.DB.prepare(`INSERT OR IGNORE INTO course_mail (delegate_id, kind) SELECT d.id, 'reminder' FROM course_delegates d JOIN course_mail m ON m.delegate_id = d.id AND m.kind = 'feedback' WHERE m.status = 'sent' AND m.sent_at <= ? AND d.course_date >= ? AND ${LIVE} AND NOT EXISTS (SELECT 1 FROM course_feedback f WHERE f.delegate_id = d.id)`).bind(sqlTime(now - 3 * 864e5), since).run();
-  // A reminder still waiting when the form comes back is not sent.
-  await env.DB.prepare("UPDATE course_mail SET status = 'held', error = 'Feedback already received' WHERE kind IN ('feedback', 'reminder') AND status IN ('queued', 'failed') AND delegate_id IN (SELECT delegate_id FROM course_feedback)").run();
-  await env.DB.prepare("UPDATE course_mail SET status = 'unknown', error = 'Interrupted while sending' WHERE status = 'sending' AND updated_at < ?").bind(sqlTime(now - 30 * 60e3)).run();
-  const { results: due = [] } = await env.DB.prepare("SELECT id FROM course_mail WHERE status IN ('queued', 'failed') AND tries < ? ORDER BY id LIMIT 8").bind(MAX_TRIES).all();
+  // One batch, in order, ending with what is due: it counts as one call towards the 50 a run may make.
+  const tidy = await env.DB.batch([
+    env.DB.prepare(`INSERT OR IGNORE INTO course_mail (delegate_id, kind) SELECT d.id, 'reminder' FROM course_delegates d JOIN course_mail m ON m.delegate_id = d.id AND m.kind = 'feedback' WHERE m.status = 'sent' AND m.sent_at <= ? AND d.course_date >= ? AND ${LIVE} AND NOT EXISTS (SELECT 1 FROM course_feedback f WHERE f.delegate_id = d.id)`).bind(sqlTime(now - 3 * 864e5), since),
+    // A reminder still waiting when the form comes back is not sent.
+    env.DB.prepare("UPDATE course_mail SET status = 'held', error = 'Feedback already received' WHERE kind IN ('feedback', 'reminder') AND status IN ('queued', 'failed') AND delegate_id IN (SELECT delegate_id FROM course_feedback)"),
+    env.DB.prepare("UPDATE course_mail SET status = 'unknown', error = 'Interrupted while sending' WHERE status = 'sending' AND updated_at < ?").bind(sqlTime(now - 30 * 60e3)),
+    env.DB.prepare(`SELECT id FROM course_mail WHERE status IN ('queued', 'failed') AND tries < ? ORDER BY id LIMIT ${PER_RUN}`).bind(MAX_TRIES),
+  ]);
+  const due = tidy[tidy.length - 1].results || [], read = new Map();
   let sent = 0;
-  for (const m of due) if ((await deliver(env, m.id, now)) === 'sent') sent++;
+  for (const m of due) if ((await deliver(env, m.id, now, read)) === 'sent') sent++;
   return { sent };
 }
 
@@ -357,7 +406,7 @@ export async function courseFeedbackRoute(req, env, ctx, now = Date.now()) {
 }
 
 // ---------- Admin: the Courses tab of the business dashboard (worker/business.js) ----------
-const KINDS = { confirm: 'Confirmation', feedback: 'Feedback link', reminder: 'Reminder', certificate: 'Certificate' };
+const KINDS = { confirm: 'Confirmation', joining: 'Joining instructions', feedback: 'Feedback link', reminder: 'Reminder', certificate: 'Certificate' };
 // The top of the Courses tab: everyone coming to each course still to run, with what they need on the day.
 export async function comingHtml(env, now = Date.now()) {
   if (!(await delegatesReady(env))) return '';
@@ -389,15 +438,15 @@ export async function delegatesAdminHtml(env, dateOpts) {
   const mail = (d, k) => {
     const m = ms.find((x) => x.delegate_id === d.id && x.kind === k);
     if (!m && k === 'reminder') return '';
-    const text = !m ? 'not sent' : m.status === 'sent' ? `sent ${esc(String(m.sent_at).slice(0, 16))}` : `<b>${esc(m.status)}</b>${m.error ? `: ${esc(m.error)}` : ''}`;
+    const text = !m ? 'not sent' : m.status === 'sent' ? (m.sent_at ? `sent ${esc(String(m.sent_at).slice(0, 16))}` : esc(m.error || 'sent')) : `<b>${esc(m.status)}</b>${m.error ? `: ${esc(m.error)}` : ''}`;
     const can = d.status === 'booked' && !!d.course_date && (k === 'confirm' ? d.course_date >= today : k === 'feedback' ? d.course_date <= today && !d.cert_code : k === 'certificate' && !!d.cert_code);
-    return `<div>${KINDS[k]}: ${text}${can ? ` <form class="biz-i" method="post" style="display:inline-flex"><input type="hidden" name="action" value="delegate_send"><input type="hidden" name="id" value="${d.id}"><input type="hidden" name="kind" value="${k}"><button class="btn btn-ghost small" type="submit">${m ? 'Send again' : 'Send now'}</button></form>` : ''}</div>`;
+    return `<div>${KINDS[k]}: ${text}${can ? ` <form class="biz-i" method="post" style="display:inline-flex"><input type="hidden" name="action" value="delegate_send"><input type="hidden" name="id" value="${d.id}"><input type="hidden" name="kind" value="${k}"><button class="btn btn-ghost small" type="submit">${m ? 'Send again' : 'Send now'}</button></form>` : ''}${k === 'joining' && d.course_date >= today ? ` <a class="text-link" href="${esc(datePath(d.course_slug, d.course_date))}">Manage</a>` : ''}</div>`;
   };
   const avg = (k) => { const x = fs.filter((f) => f[k] != null); return x.length ? (x.reduce((a, f) => a + f[k], 0) / x.length).toFixed(1) : '–'; };
   const edit = (d, x = xs.find((y) => y.delegate_id === d.id) || {}) => `<form class="biz-i" method="post"><input type="hidden" name="action" value="delegate_update"><input type="hidden" name="id" value="${d.id}"><input name="needs" aria-label="Dietary, access or other notes" placeholder="Dietary, access or other notes" value="${esc(x.needs)}" maxlength="300"><input name="phone" aria-label="Phone" placeholder="Phone" value="${esc(x.phone)}" maxlength="40"><input name="role" aria-label="Job and workplace" placeholder="Job and workplace" value="${esc(x.role)}" maxlength="300"><input name="name" aria-label="Name" value="${esc(d.name)}" maxlength="120"><input name="email" type="email" aria-label="Email" value="${esc(d.email)}" maxlength="160"><select name="status" aria-label="Status">${[['booked', 'Booked'], ['absent', 'Absent'], ['cancelled', 'Cancelled']].map(([k, l]) => `<option value="${k}"${d.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn btn-ghost small" type="submit">Save</button></form>`;
   return `<h3>Delegates</h3><p class="biz-note">People who pay through Stripe appear here by themselves and get their confirmation at once. From the finish time on the course day each gets a feedback link, and a certificate when the form comes back. <b>Before the course ends, set anyone who did not come to "Absent"</b>: they then get neither.</p>
   ${ds.length ? `<div class="biz-tw"><table><thead><tr><th scope="col">Delegate</th><th scope="col">Course</th><th scope="col">Emails</th><th scope="col">Edit</th></tr></thead><tbody>${ds.map((d) => `<tr><td><b>${esc(d.name || '(no name)')}</b><br>${esc(d.email)}</td><td>${esc(d.course_title || 'Unassigned')}<br><span class="biz-note">${esc(d.course_date)}${d.cert_code ? ` · <a class="text-link" href="/elearning/certificate/${esc(d.cert_code)}/">${esc(d.cert_code)}</a>` : ''}</span></td><td>${Object.keys(KINDS).map((k) => mail(d, k)).join('')}</td><td>${edit(d)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="biz-empty">No delegates yet.</p>'}
-  <h3>Add a delegate</h3><form class="biz-f" method="post"><input type="hidden" name="action" value="delegate_add"><label>Course date<select name="course" required>${dateOpts.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></label><label>Name<input name="name" maxlength="120" required></label><label>Email<input name="email" type="email" maxlength="160" required></label><label>Dietary, access or other notes<input name="needs" maxlength="300"></label><label>Phone<input name="phone" maxlength="40"></label><label>Job and workplace<input name="role" maxlength="300"></label><label>Confirmation email<select name="confirm"><option value="no">Do not send: already confirmed</option><option value="yes">Send it now</option></select></label><button class="btn btn-teal small" type="submit">Add delegate</button></form>
+  <h3>Add a delegate</h3><form class="biz-f" method="post"><input type="hidden" name="action" value="delegate_add"><label>Course date<select name="course" required>${dateOpts.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></label><label>Name<input name="name" maxlength="120" required></label><label>Email<input name="email" type="email" maxlength="160" required></label><label>Dietary, access or other notes<input name="needs" maxlength="300"></label><label>Phone<input name="phone" maxlength="40"></label><label>Job and workplace<input name="role" maxlength="300"></label><label>Confirmation email<select name="confirm"><option value="no">Do not send: already confirmed</option><option value="yes">Send it now</option></select></label><label>Joining instructions<select name="joining"><option value="auto">Send them automatically</option><option value="hand">Already sent by hand</option></select></label><button class="btn btn-teal small" type="submit">Add delegate</button></form>
   <h3>Feedback</h3>${fs.length ? `<p class="biz-note">${fs.length} form${fs.length === 1 ? '' : 's'}. Averages out of 5: overall ${avg('overall')}, teaching ${avg('teaching')}, scanning time ${avg('hands_on')}, organisation ${avg('organisation')}, reading ${avg('reading')}. Confidence ${avg('confidence_before')} before, ${avg('confidence_after')} after. Recommend ${avg('recommend')} out of 10.</p><div class="biz-tw"><table><thead><tr><th scope="col">Delegate</th><th scope="col">Overall</th><th scope="col">Did well</th><th scope="col">Do better</th><th scope="col">Quote?</th></tr></thead><tbody>${fs.map((f) => `<tr><td>${esc(f.name)}<br><span class="biz-note">${esc(f.course_date)}${f.best_session ? ` · best: ${esc(f.best_session)}` : ''}</span></td><td>${f.overall}/5</td><td>${esc(f.went_well)}</td><td>${esc(f.improve)}</td><td>${f.quote_ok ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="biz-empty">No feedback yet.</p>'}`;
 }
 export async function delegateAdminPost(env, f) {
@@ -412,6 +461,7 @@ export async function delegateAdminPost(env, f) {
     if (await env.DB.prepare('SELECT id FROM course_delegates WHERE course_slug = ? AND course_date = ? AND email = ?').bind(slug, date, email).first()) return 'That email address is already on this course.';
     const r = await env.DB.prepare("INSERT INTO course_delegates (course_slug, course_date, course_title, venue, cpd_hours, name, email, source) VALUES (?,?,?,?,?,?,?,'manual')").bind(slug, date, i.title, i.venue, i.cpd, name, email).run();
     await keep(r.meta.last_row_id);
+    if (f.get('joining') === 'hand') await env.DB.prepare(BY_HAND).bind(r.meta.last_row_id).run();
     return f.get('confirm') === 'yes' ? sendNow(env, r.meta.last_row_id, 'confirm') : 'Delegate added. No email was sent.';
   }
   const id = Number(f.get('id'));
@@ -434,7 +484,9 @@ export async function delegateAdminPost(env, f) {
   }
   return '';
 }
-async function sendNow(env, id, kind) {
+// Records the joining instructions as already sent, so they are never sent again unless someone asks.
+export const BY_HAND = "INSERT INTO course_mail (delegate_id, kind, status, error) VALUES (?, 'joining', 'sent', 'Sent by hand') ON CONFLICT (delegate_id, kind) DO UPDATE SET status = 'sent', error = 'Sent by hand', sent_at = NULL, updated_at = datetime('now') WHERE course_mail.status != 'sending'";
+export async function sendNow(env, id, kind) {
   await env.DB.prepare("INSERT INTO course_mail (delegate_id, kind) VALUES (?, ?) ON CONFLICT (delegate_id, kind) DO UPDATE SET status = CASE WHEN course_mail.status = 'sending' THEN 'sending' ELSE 'queued' END, tries = 0, error = NULL").bind(id, kind).run();
   const m = await env.DB.prepare('SELECT id FROM course_mail WHERE delegate_id = ? AND kind = ?').bind(id, kind).first();
   const r = await deliver(env, m.id);

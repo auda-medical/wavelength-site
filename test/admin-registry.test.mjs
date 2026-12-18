@@ -26,6 +26,7 @@ const MODULES = {
   '/admin/departments/': ['departments.js'],
   '/admin/newsletter/': ['newsletter.js'],
   '/admin/sources/': ['monitor/admin.js'],
+  '/admin/joining/': ['joining-admin.js'],
 };
 
 test('every /admin/ path in the Worker is declared (or is a sign-in page)', () => {

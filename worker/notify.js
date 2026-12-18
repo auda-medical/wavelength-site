@@ -291,6 +291,32 @@ export function render(kind, d) {
         `Contact: ${[d.email, d.phone].filter(Boolean).join(', ')}.`],
       button: { href: `${SITE}/admin/volunteers/`, label: 'Open the Volunteers page' },
     }),
+    // Joining instructions (worker/joining.js), to the owner only: a date not approved, or an email that finally failed.
+    joining_alert: () => {
+      const button = { href: `${SITE}${d.path}`, label: 'Open the joining instructions' };
+      if (d.reason === 'failed') {
+        const n = d.people.length;
+        return {
+          subject: `Joining instructions did not reach ${n} ${n === 1 ? 'delegate' : 'delegates'}: ${d.course}, ${d.when}`,
+          heading: 'Joining instructions not sent',
+          paragraphs: [`These delegates on ${d.course}, ${d.when}, may not have their joining instructions:`,
+            ...d.people.map((p) => `${p.name}: ${p.unknown ? 'the email provider did not answer, so it may or may not have arrived. Ask them before sending it again.' : 'the email provider refused it. Check their email address.'}`),
+            'On the joining instructions page, choose "Send again", or "Mark as sent by hand" if you send it yourself.'],
+          button,
+        };
+      }
+      const wait = d.waiting && d.due ? `${d.waiting} ${d.waiting === 1 ? 'delegate is' : 'delegates are'} waiting for joining instructions` : '';
+      return {
+        subject: `${wait ? `${wait}: ` : 'Joining instructions need your approval: '}${d.course}, ${d.when}`,
+        heading: d.state === 'lapsed' ? 'Please approve the joining instructions again' : 'Joining instructions are not approved',
+        paragraphs: [`${d.course} is on ${d.when}${d.days ? `, in ${d.days} ${d.days === 1 ? 'day' : 'days'}` : ', today'}. ${d.state === 'lapsed' ? 'The wording has changed since you approved it' : 'Its joining instructions are not approved'}, so nothing is being sent.`,
+          wait ? `${wait}.` : null,
+          ...(d.problems || []).map((x) => `Still to do: ${x}`),
+          d.problems && d.problems.length ? 'Fill in what is missing, read the preview, then press Approve.' : 'Open the page, read the preview, then press Approve.',
+          'Once you approve, every delegate gets the email by itself, and so does anyone who books later.'],
+        button,
+      };
+    },
     course_brief: () => {
       const vols = d.volunteers || [];
       const told = (d.people || []).filter((p) => p.needs), quiet = (d.people || []).filter((p) => !p.needs), n = (d.people || []).length;

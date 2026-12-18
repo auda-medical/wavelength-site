@@ -295,18 +295,20 @@ test('the owner is told who is coming 7 and 3 days before, once each; needs are 
   const t = setup();
   await hook(t, evt('a', ASKED));
   await hook(t, evt('b', { customer_details: { name: 'x', email: 'bo@example.com' }, collected_information: { individual_name: 'Dr Bo' } }));
+  // Alerts about the joining instructions (test/joining.test.mjs) are not counted here.
+  const briefs = () => t.owner.filter((m) => /coming: /.test(m.subject));
   t.owner.length = 0;
   const day = 24 * HOUR, at9 = DAY + 9 * HOUR;
   await courseMailSweep(t.env, at9 - 8 * day);
-  assert.equal(t.owner.length, 0);
+  assert.equal(briefs().length, 0);
   await courseMailSweep(t.env, DAY - 7 * day + 5 * HOUR);
-  assert.equal(t.owner.length, 0, 'not before 7 in the morning');
+  assert.equal(briefs().length, 0, 'not before 7 in the morning');
   for (let i = 0; i < 3; i++) await courseMailSweep(t.env, at9 - 7 * day + i * day);
-  assert.equal(t.owner.length, 1);
-  assert.match(t.owner[0].subject, /^2 delegates coming: Test Ultrasound Course/);
-  for (const x of [/Dr Ada Example: Vegan/, /Left it blank: Dr Bo/, /\+447700900123/]) assert.match(t.owner[0].htmlbody, x);
+  assert.equal(briefs().length, 1);
+  assert.match(briefs()[0].subject, /^2 delegates coming: Test Ultrasound Course/);
+  for (const x of [/Dr Ada Example: Vegan/, /Left it blank: Dr Bo/, /\+447700900123/]) assert.match(briefs()[0].htmlbody, x);
   for (let i = 0; i < 4; i++) await courseMailSweep(t.env, at9 - 3 * day + i * day);
-  assert.equal(t.owner.length, 2, 'nothing on the course day itself');
+  assert.equal(briefs().length, 2, 'nothing on the course day itself');
   const left = async () => (await one(t.env, 'SELECT COUNT(*) AS n FROM course_delegate_details')).n;
   await courseMailSweep(t.env, at9 + 30 * day);
   assert.equal(await left(), 2);

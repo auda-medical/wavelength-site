@@ -8,6 +8,7 @@
 // (UNIQUE stripe_session), so a repeated or replayed webhook never double-counts revenue.
 import SITE from './site-data.json';
 import { recordDelegate, bookingAlert, deliver } from './course-delegates.js';
+import { joiningNow } from './joining.js';
 
 const enc = new TextEncoder();
 const TOLERANCE = 300; // seconds, as Stripe recommends
@@ -118,7 +119,11 @@ export async function handleStripe(req, env, ctx) {
   if (outcome === 'paid' && live) {
     try {
       const mail = await recordDelegate(env, o, courseFor(o));
-      if (mail) { const job = deliver(env, mail); if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job; }
+      if (mail) {
+        // The confirmation, then (inside 14 days) the joining instructions for an approved date, or an alert to the owner.
+        const job = deliver(env, mail).then(() => joiningNow(env, String(o.id))).then((id) => id && deliver(env, id)).catch((e) => console.warn('course mail', e && e.message));
+        if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
+      }
     } catch (e) { console.warn('course delegate', e && e.message); }
     const tell = bookingAlert(env, o, courseFor(o)).catch((e) => console.warn('booking alert', e && e.message));
     if (ctx && ctx.waitUntil) ctx.waitUntil(tell); else await tell;

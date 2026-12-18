@@ -15,6 +15,9 @@ export const PERMISSIONS = {
   'volunteers.view': { kind: 'routine', label: 'View volunteers' },
   'volunteers.contacted': { kind: 'routine', label: 'Mark volunteers contacted' },
   'volunteers.manage': { kind: 'routine', label: 'Confirm volunteers for course dates, set places, send their emails, add a volunteer' },
+  // Joining instructions for course delegates (worker/joining-admin.js): delegates' names and addresses, so as Business.
+  'joining.view': { kind: 'switchable', label: 'View joining instructions and who has had them' },
+  'joining.manage': { kind: 'switchable', label: 'Joining instructions: edit venues, course text and dates, approve, send' },
   // Academy
   'academy.view': { kind: 'routine', label: 'View Academy learners, certificates, attempts and feedback' },
   'academy.send_certificates': { kind: 'routine', label: 'Email pending certificates to the learners who earned them' },
@@ -81,6 +84,8 @@ export const GET_ROUTES = {
   '/admin/accounts/': 'admins.manage',
   '/admin/volunteers/': 'volunteers.view',
   '/admin/volunteers/export.csv': 'records.export_personal',
+  '/admin/joining/': 'joining.view',
+  '/admin/joining/pack/': 'joining.view',
   '/admin/logins/': 'logins.manage',
   '/admin/academy/': 'academy.view',
   '/admin/academy/learners.csv': 'records.export_personal',
@@ -121,6 +126,8 @@ export const POST_ROUTES = {
     reset_password: 'admins.manage', reset_two_step: 'admins.manage', disable: 'admins.manage', restore: 'admins.manage', sign_out: 'admins.manage',
   },
   '/admin/volunteers/': { contacted: 'volunteers.contacted', delete: 'records.delete', vol_status: 'volunteers.manage', vol_places: 'volunteers.manage', vol_send: 'volunteers.manage', vol_add: 'volunteers.manage', vol_update: 'volunteers.manage' },
+  '/admin/joining/': Object.fromEntries(['join_venue', 'join_type', 'join_date', 'join_delete', 'join_approve', 'join_withdraw', 'join_send', 'join_by_hand'].map((a) => [a, 'joining.manage'])),
+  '/admin/joining/pack/': { join_pack: 'joining.manage' }, // a file, not a form: see UPLOADS
   '/admin/logins/': { password_volunteer: 'logins.manage', password_admin: 'logins.manage' },
   '/admin/academy/': { send_pending: 'academy.send_certificates' },
   '/admin/faculty/': { contacted: 'faculty.contacted', delete: 'records.delete' },
@@ -149,6 +156,10 @@ for (const n of BUSINESS_EXPORTS) GET_ROUTES[`/admin/business/export/${n}.csv`] 
 export const REAUTH_PERMISSIONS = new Set(['admins.manage', 'logins.manage', 'newsletter.integration']);
 export const REAUTH_MINUTES = 10;
 
+// Addresses that take a file as the request body instead of a form, so a 4 MB upload is streamed and never parsed. The gate
+// (worker/admin/routes.js) reads the CSRF token from the X-WL-CSRF header and uses the action named here.
+export const UPLOADS = { '/admin/joining/pack/': 'join_pack' };
+
 // The permission a request needs, or null (refused). action: the form's `action` field for a POST.
 export function permissionFor(method, path, action = '') {
   if (method === 'GET' || method === 'HEAD') return GET_ROUTES[path] || null;
@@ -163,6 +174,7 @@ export function permissionFor(method, path, action = '') {
 // Console sections in navigation order, and the permission that shows each.
 export const NAV = [
   { id: 'business', perm: 'business.view' },
+  { id: 'joining', perm: 'joining.view' },
   { id: 'volunteers', perm: 'volunteers.view' },
   { id: 'academy', perm: 'academy.view' },
   { id: 'supervisors', perm: 'supervisors.view' },

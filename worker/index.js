@@ -26,7 +26,8 @@ import { permissionFor } from './admin/permissions.js';
 import { beacon } from './metrics.js';
 import { serveMedia } from './media.js';
 import { handleStripe } from './bookings.js';
-import { courseFeedbackRoute, courseCertificateRoute, courseMailSweep } from './course-delegates.js';
+import { courseFeedbackRoute, courseReadingRoute, courseCertificateRoute, courseMailSweep } from './course-delegates.js';
+import { joiningAdminHtml, joiningAdminPost, packView, packUpload } from './joining-admin.js';
 import { courseKey, recordSignup, deliverVolunteer, volunteerSweep, volunteerFeedbackRoute, volunteerCertificateRoute, courseVolunteersHtml, volunteerAdminPost, volunteersReady, deleteSignupStmts } from './course-volunteers.js';
 import { consentProblem, consentStmt, consentLists, consentLabel } from './volunteer-consent.js';
 import { deliver as deliverNotices } from './notify.js';
@@ -342,6 +343,23 @@ async function adminRoute(req, env, ctx, url, p, s, who = null) {
     return page((msg ? `<p class="form-note" role="status" style="font-weight:600">${esc(msg)}</p>` : '') + (await volunteersHtml(env)), 'volunteers');
   }
 
+  // Joining instructions for course delegates (worker/joining-admin.js).
+  if (p === '/admin/joining/pack/') {
+    if (req.method !== 'POST') return withHeaders(await packView(env, url));
+    const r = await packUpload(env, req, url);
+    await record('joining.join_pack', { ok: r.ok }, 'joining_pack', r.id || null);
+    return withHeaders(Response.json(r, { status: r.ok ? 200 : 400 }));
+  }
+  if (p === '/admin/joining/') {
+    if (req.method === 'POST') {
+      const f = await req.formData();
+      const r = await joiningAdminPost(env, f, accountName || accessEmail || 'Administrator');
+      await record(`joining.${clip(f.get('action'), 20)}`, { course: clip(f.get('course'), 100) }, 'joining', Number(f.get('id')) || null);
+      return redirect(`${r.to || '/admin/joining/'}${(r.to || '').includes('?') ? '&' : '?'}m=${encodeURIComponent(r.m)}`);
+    }
+    return page(await joiningAdminHtml(env, url), 'joining');
+  }
+
   if (p === '/admin/logins/') {
     if (req.method === 'POST') {
       const f = await req.formData();
@@ -515,6 +533,8 @@ export default {
     if (p.startsWith('/api/app/')) return req.method === 'OPTIONS' ? preflight(req) : withNative(req, await handleApp(req, env, ctx));
     // Course days (worker/course-delegates.js): a delegate's private feedback form, and certificates of attendance.
     if (p === '/course-feedback' || p.startsWith('/course-feedback/')) return courseFeedbackRoute(req, env, ctx);
+    // A delegate's reading pack, from the link in their joining instructions (worker/joining.js).
+    if (p === '/course-reading' || p.startsWith('/course-reading/')) return courseReadingRoute(req, env);
     // Volunteer scanning models (worker/course-volunteers.js): their own feedback form and Certificate of Attendance (Volunteer).
     if (p === '/volunteer-feedback' || p.startsWith('/volunteer-feedback/')) return volunteerFeedbackRoute(req, env, ctx);
     if (p.startsWith('/elearning/certificate/') || p === '/elearning/verify/') { const r = (await volunteerCertificateRoute(req, env)) || (await courseCertificateRoute(req, env)); if (r) return r; }
