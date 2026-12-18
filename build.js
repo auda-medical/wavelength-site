@@ -1852,9 +1852,9 @@ pages['/volunteer/'] = layout({
       <label class="consent"><input type="checkbox" name="dates" value="Any date: contact me when dates are set"${volDates.length ? '' : ' checked'}><span>Any date. Contact me when new dates are set.</span></label>
     </fieldset>
     <label>Dietary or access requirements (optional)<textarea class="short" name="needs" rows="2" maxlength="500" placeholder="For example vegetarian, halal, a food allergy, or step-free access."></textarea></label>
-    <label>Anything you would like us to know in advance, including any area you would rather not have scanned (optional)<textarea name="notes" maxlength="1000" placeholder="For example, travel limits, times you cannot make, or if you would like a chaperone. Please do not include medical details."></textarea></label>
+    <label>Anything you would like us to know in advance (optional)<textarea name="notes" maxlength="1000" placeholder="For example, travel limits, times you cannot make, or if you would like a chaperone. Please do not include medical details."></textarea></label>
     <label class="consent"><input type="checkbox" name="confirm_age" value="yes" required><span>I am aged 18 or over.</span></label>
-    <label class="consent"><input type="checkbox" name="confirm_scan" value="yes" required><span>I agree to be scanned by course delegates under faculty supervision, and I understand I may stop at any time.</span></label>
+    <label class="consent"><input type="checkbox" name="confirm_scan" value="yes" required><span>I agree to be scanned by course delegates under faculty supervision, including my abdomen, chest, neck and legs, as described above, and I understand I may take a break or stop at any time.</span></label>
     <label class="consent"><input type="checkbox" name="confirm_findings" value="yes" required><span>I understand course scans are for teaching, not diagnosis.</span></label>
     <label class="consent"><input type="checkbox" name="confirm_privacy" value="yes" required><span>Wavelength may store my details to arrange volunteer sessions, as set out in the <a class="text-link" href="/privacy/">privacy notice</a>.</span></label>
     <label class="consent"><input type="checkbox" name="future_contact" value="yes"><span>Contact me about future volunteer sessions. (Optional)</span></label>

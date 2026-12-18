@@ -450,7 +450,9 @@ test('the form needs a best contact number and all four ticks, on the page and i
     assert.match(page, /<textarea class="short" name="needs" rows="2" maxlength="500" placeholder="For example vegetarian, halal, a food allergy, or step-free access\."><\/textarea>/);
     assert.match(page, /What volunteering involves/);
     assert.match(page, /In total, you are scanned for no more than about 4 hours across the day\./);
-    assert.match(page, /including any area you would rather not have scanned \(optional\)/);
+    assert.match(page, /<label>Anything you would like us to know in advance \(optional\)<textarea name="notes" maxlength="1000" placeholder="For example, travel limits, times you cannot make, or if you would like a chaperone\. Please do not include medical details\.">/);
+    assert.doesNotMatch(page, /rather not have scanned/);
+    assert.match(page, /name="confirm_scan" value="yes" required><span>I agree to be scanned by course delegates under faculty supervision, including my abdomen, chest, neck and legs, as described above, and I understand I may take a break or stop at any time\.<\/span>/);
   }
 });
 
