@@ -267,16 +267,18 @@ export function render(kind, d) {
     // Volunteer scanning models (worker/course-volunteers.js), to the owner only: a sign-up, and every feedback form.
     volunteer_signup: () => {
       const dates = d.dates || [];
+      const waits = (x) => !x.already && (x.status || 'requested') === 'requested';
+      const how = (x) => (x.already ? `already on this date (${x.already})` : waits(x) ? 'waiting for you to accept' : x.status === 'confirmed' ? 'confirmed automatically' : 'on the reserve list, because the places are filled');
       return {
-        subject: `New volunteer: ${d.name || d.email}${dates.length ? ` for ${dates.map((x) => x.label).join('; ').slice(0, 90)}` : ''}`,
+        subject: `${dates.some(waits) ? 'Volunteer waiting for you' : dates.length && dates.every((x) => x.status === 'confirmed' && !x.already) ? 'Volunteer confirmed' : 'New volunteer'}: ${d.name || d.email}${dates.length ? ` for ${dates.map((x) => x.label).join('; ').slice(0, 90)}` : ''}`,
         heading: 'New volunteer sign-up',
         paragraphs: [`${d.name || 'Someone'} has signed up to volunteer as a scanning model.`,
-          ...(dates.length ? dates.map((x) => dot(`${x.label}: ${x.already ? `already on this date (${x.already})` : 'waiting for you to confirm'}, ${x.confirmed} of ${x.places} places confirmed so far`)) : [d.ready === false ? 'Course dates cannot be chosen until migration 0023 is applied.' : 'They did not choose a course date.']),
+          ...(dates.length ? dates.map((x) => dot(`${x.label}: ${how(x)}, ${x.confirmed} of ${x.places} places confirmed so far`)) : [d.ready === false ? 'Course dates cannot be chosen until migration 0023 is applied.' : 'They did not choose a course date.']),
           d.other ? dot(`Also ticked: ${d.other}`) : null,
           d.role ? dot(`Role: ${d.role}`) : null, d.phone ? `Mobile: ${d.phone}.` : null, `Email: ${d.email || 'not given'}.`,
           d.needs ? dot(`Dietary or access requirements: ${d.needs}`) : null,
           d.notes ? dot(`To know in advance: ${d.notes}`) : null,
-          dates.length ? 'Open the Volunteers page to confirm them, or to put them on the reserve list. They have been emailed that their place is not confirmed yet.' : null],
+          dates.some(waits) ? `${d.notes ? 'Please read their note, then press' : 'Please press'} Accept or Decline on the Volunteers page. They have been emailed that their place is not confirmed yet.` : dates.some((x) => !x.already) ? 'They have been emailed. You do not need to do anything.' : dates.length ? null : 'To give them a date, choose it beside their name on the Volunteers page and press Accept.'],
         button: { href: `${SITE}/admin/volunteers/`, label: 'Open the Volunteers page' },
       };
     },

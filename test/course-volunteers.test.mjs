@@ -93,8 +93,86 @@ test('choosing a course date saves a request, emails the volunteer a receipt and
   assert.doesNotMatch(m.htmlbody, /because you booked/);
   assert.equal(t.owner.length, 1);
   const a = t.owner[0];
-  assert.match(a.subject, /^New volunteer: Vera Volunteer for Volunteer Test Course, Monday 4 March 2030/);
-  for (const x of [/waiting for you to confirm, 0 of 6 places confirmed/, /Any date/, /07700 900111/, /Can stay late/, /\/admin\/volunteers\//]) assert.match(a.htmlbody, x);
+  assert.match(a.subject, /^Volunteer waiting for you: Vera Volunteer for Volunteer Test Course, Monday 4 March 2030/);
+  for (const x of [/waiting for you to accept, 0 of 6 places confirmed/, /Please read their note, then press Accept or Decline/, /Any date/, /07700 900111/, /Can stay late/, /\/admin\/volunteers\//]) assert.match(a.htmlbody, x);
+});
+
+test('a sign-up without a note is confirmed at once, with one email that carries the terms in full', async () => {
+  const t = await setup();
+  await signUp(t, { dates: [KEY, KEY2], notes: '', needs: 'Vegan' });
+  const rows = (await t.env.DB.prepare('SELECT status, decided_at FROM course_volunteers ORDER BY id').all()).results;
+  assert.deepEqual(rows.map((x) => [x.status, !!x.decided_at]), [['confirmed', true], ['confirmed', true]]);
+  assert.deepEqual(t.out.map((m) => m.subject), ['Your volunteer place is confirmed: Volunteer Test Course, 4 March', 'Your volunteer place is confirmed: Volunteer Test Course, 1 April'], 'a confirmation for each date and no receipt');
+  for (const x of [/Test Road, Kent/, /Vegan/, /They are at the end of this email in full/, /Volunteer terms, version/]) assert.match(t.out[0].htmlbody, x);
+  assert.ok(t.out[0].textbody.includes(TERMS.clauses[0][1]));
+  const a = t.owner[0];
+  assert.match(a.subject, /^Volunteer confirmed: Vera Volunteer/);
+  for (const x of [/confirmed automatically, 1 of 6 places confirmed/, /You do not need to do anything/, /Vegan/]) assert.match(a.htmlbody, x);
+  // Signing up again changes nothing and sends nothing.
+  t.out.length = 0;
+  await signUp(t, { dates: KEY, notes: 'Please read this' });
+  assert.equal(t.out.length, 0);
+  assert.equal((await one(t.env, 'SELECT status FROM course_volunteers WHERE id = 1')).status, 'confirmed');
+  assert.match(t.owner.at(-1).htmlbody, /already on this date \(confirmed\)/);
+  assert.doesNotMatch(t.owner.at(-1).htmlbody, /do not need to do anything/, 'their new note is for the owner to read');
+});
+
+test('once the places are filled, sign-ups join the reserve list by themselves, and one click accepts them', async () => {
+  const t = await setup();
+  await act(t, { action: 'vol_places', course: KEY, places: '2' });
+  for (const n of ['a', 'b', 'c']) await signUp(t, { dates: KEY, notes: '', email: `${n}@example.com` });
+  const status = async () => (await t.env.DB.prepare('SELECT status FROM course_volunteers ORDER BY id').all()).results.map((x) => x.status);
+  assert.deepEqual(await status(), ['confirmed', 'confirmed', 'reserve']);
+  assert.match(t.out[2].subject, /^You are on the volunteer reserve list/);
+  assert.match(t.out[2].htmlbody, /Volunteer terms, version/);
+  assert.match(t.owner[2].htmlbody, /on the reserve list, because the places are filled, 2 of 2 places confirmed/);
+  // Both at the same moment for the last place: only one gets it.
+  await act(t, { action: 'vol_places', course: KEY, places: '3' });
+  await Promise.all(['d', 'e'].map((n) => signUp(t, { dates: KEY, notes: '', email: `${n}@example.com` })));
+  assert.equal((await status()).filter((x) => x === 'confirmed').length, 3);
+  const html = await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR);
+  assert.match(html, /aria-label="Accept: Vera Volunteer">Accept</);
+  assert.match(await act(t, { action: 'vol_status', id: '3', status: 'confirmed' }, DAY - 10 * 24 * HOUR), /more than its 3 places\. Saved\. Confirmation email sent/);
+});
+
+test('a note, or signing up on the day, waits for the team; a mixed sign-up never tells a confirmed date it is not confirmed', async () => {
+  const t = await setup();
+  await signUp(t, { dates: KEY, notes: 'Please do not scan my chest' });
+  assert.equal((await one(t.env, 'SELECT status FROM course_volunteers')).status, 'requested');
+  assert.equal(t.out.length, 1);
+  assert.match(t.out[0].htmlbody, /reads what you told us first/);
+  const { recordSignup } = await import('../worker/course-volunteers.js');
+  const k = (x) => courseKey(x, DAY + 7 * HOUR);
+  const d = { first: 'Day', last: 'Of', email: 'day@example.com', phone: '07700 900222', notes: '', needs: '', other: '', status: '', year: '', org: '' };
+  const out = await recordSignup(t.env, 99, d, [k(KEY), k(KEY2)], DAY + 7 * HOUR);
+  const rows = (await t.env.DB.prepare('SELECT status FROM course_volunteers WHERE signup_id = 99 ORDER BY id').all()).results;
+  assert.deepEqual(rows.map((x) => x.status), ['requested', 'confirmed']);
+  const { deliverVolunteer } = await import('../worker/course-volunteers.js');
+  t.out.length = 0;
+  for (const id of out.mail) await deliverVolunteer(t.env, id, DAY + 7 * HOUR);
+  const receipt = t.out.find((m) => /We have your volunteer request/.test(m.subject));
+  assert.match(receipt.textbody, /4 March 2030/);
+  assert.doesNotMatch(receipt.textbody, /1 April 2030/);
+});
+
+test('someone who chose no date is accepted for one from the list', async () => {
+  const t = await setup();
+  await signUp(t, { dates: 'Any date: contact me when dates are set', notes: '' });
+  assert.match(t.owner[0].htmlbody, /choose it beside their name/);
+  const cookie = await t.login('/admin/login/', 'wavelength', ADMIN_PW);
+  let html = await (await t.go('/admin/volunteers/', { cookie })).text();
+  assert.match(html, /<h4>Any date<\/h4>/);
+  assert.match(html, /Volunteer Test Course, 4 March 2030<\/option>/);
+  assert.doesNotMatch(html, /contacted/i);
+  const r = await t.go('/admin/volunteers/', { cookie, form: { action: 'vol_accept', id: '1', course: KEY } });
+  assert.match(decodeURIComponent(r.headers.get('Location')), /Confirmation email sent/);
+  assert.match(t.out[0].subject, /^Your volunteer place is confirmed/);
+  assert.match(t.out[0].htmlbody, /Volunteer terms, version/);
+  html = await (await t.go('/admin/volunteers/', { cookie })).text();
+  assert.doesNotMatch(html, /<h4>Any date<\/h4>/);
+  assert.match(await act(t, { action: 'vol_accept', id: '1', course: KEY }), /already a volunteer/);
+  assert.match(await act(t, { action: 'vol_accept', id: '1', course: `${C.slug}@2020-03-04` }), /has not passed/);
+  assert.match(await act(t, { action: 'vol_accept', id: '77', course: KEY }), /Choose a course date/);
 });
 
 test('a date not on the website, a past date, "any date" alone and a repeat sign-up', async () => {
@@ -141,7 +219,7 @@ test('confirming emails the date, arrival times, venue and what to wear; fewer t
   assert.equal(t.out.length, 2);
   // The confirmed volunteer drops out: the reserve can be confirmed, and is emailed.
   await act(t, { action: 'vol_status', id: '1', status: 'cancelled' }, now);
-  assert.match(await courseVolunteersHtml(t.env, now), /Only 0 of 1 volunteers confirmed: 1 more needed\.<\/b> Confirm someone waiting for you or on the reserve list/);
+  assert.match(await courseVolunteersHtml(t.env, now), /Only 0 of 1 volunteers confirmed: 1 more needed\.<\/b> Accept someone below/);
   assert.match(await act(t, { action: 'vol_status', id: '2', status: 'confirmed' }, now), /Confirmation email sent/);
   assert.equal(t.out.length, 3);
   // Saving the same status again sends nothing; Send again repeats the confirmation.
@@ -155,7 +233,7 @@ test('confirming emails the date, arrival times, venue and what to wear; fewer t
   const [first, second] = (await courseVolunteersHtml(t.env, now)).split('Monday 1 April 2030');
   assert.match(first, /2 of 1 places confirmed, 1 volunteer more than the places set/);
   assert.doesNotMatch(first, /more needed/);
-  assert.match(second, /Only 0 of 6 volunteers confirmed: 6 more needed\.<\/b> Nobody else has asked for this date yet/, 'a date nobody chose is flagged too');
+  assert.match(second, /Only 0 of 6 volunteers confirmed: 6 more needed\.<\/b> Share the \/volunteer\/ link/, 'a date nobody chose is flagged too');
   assert.equal(DEFAULT_PLACES, 6);
   assert.equal(shortfall(3, 6), 'Only 3 of 6 volunteers confirmed: 3 more needed.');
   assert.equal(shortfall(6, 6), null);
@@ -167,7 +245,7 @@ test('the admin page lists each date with its places, volunteers and emails, esc
   await signUp(t, { dates: KEY, first_name: '<b>Bold</b>', notes: '<script>x</script>' });
   const cookie = await t.login('/admin/login/', 'wavelength', ADMIN_PW);
   const html = await (await t.go('/admin/volunteers/', { cookie })).text();
-  for (const x of [/Course volunteers/, /Volunteer Test Course, Monday 4 March 2030/, /0 of 6 places confirmed/, /Only 0 of 6 volunteers confirmed: 6 more needed\./, /1 waiting for you/, /&lt;b&gt;Bold&lt;\/b&gt; Volunteer/, /Add a volunteer to a course date/, /All sign-ups/, /Receipt: sent/]) assert.match(html, x);
+  for (const x of [/Course volunteers/, /<h4>Volunteer Test Course<\/h4><p class="vd-when">Monday 4 March 2030/, /0 of 6 places confirmed/, /Only 0 of 6 volunteers confirmed: 6 more needed\./, /1 waiting for you/, /&lt;b&gt;Bold&lt;\/b&gt; Volunteer/, /Add a volunteer by hand/, /All sign-ups/, /Receipt: sent/]) assert.match(html, x);
   assert.doesNotMatch(html, /<script>x/);
   assert.doesNotMatch(html, /<b>Bold/);
   // The console's own form posts reach the same actions (shared admin login).
@@ -567,10 +645,10 @@ test('the receipt carries the terms in full; the confirmation links to them, or 
   assert.doesNotMatch(h.htmlbody + h.textbody, /you agreed to our/);
   // The console says which is which.
   const html = await courseVolunteersHtml(t.env, now);
-  assert.equal(html.split(/Terms agreed: 2026-12-18, \d{1,2} \w+ \d{4}/).length - 1, 1);
+  assert.equal(html.split(/Terms agreed \d{1,2} \w+ \d{4} \(version 2026-12-18\)/).length - 1, 1);
   assert.equal(html.split('Terms not agreed online').length - 1, 1);
   const cookie = await t.login('/admin/login/', 'wavelength', ADMIN_PW);
-  assert.equal((await (await t.go('/admin/volunteers/', { cookie })).text()).split('Terms agreed: 2026-12-18').length - 1, 2, 'and in All sign-ups');
+  assert.equal((await (await t.go('/admin/volunteers/', { cookie })).text()).split('(version 2026-12-18)').length - 1, 2, 'and in All sign-ups');
 });
 
 test('a volunteer from before the terms: not agreed, until they sign up again', async () => {
@@ -579,7 +657,7 @@ test('a volunteer from before the terms: not agreed, until they sign up again', 
   assert.match(await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR), /Terms not agreed online/);
   await signUp(t, { dates: KEY });
   assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteers')).n, 1, 'the place they already had');
-  assert.match(await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR), /Terms agreed: 2026-12-18/);
+  assert.match(await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR), /Terms agreed \d+ \w+ \d{4} \(version 2026-12-18\)/);
   await act(t, { action: 'vol_status', id: '1', status: 'confirmed' }, DAY - 10 * 24 * HOUR);
   assert.match(t.out.at(-1).textbody, /you agreed to our Volunteer terms/);
 });

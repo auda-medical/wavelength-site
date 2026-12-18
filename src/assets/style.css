@@ -453,6 +453,38 @@ section{position:relative}
 .admin-table tr.done td{opacity:.55}
 .admin-table .actions{display:grid;gap:8px;min-width:150px}
 .admin-table .muted{color:var(--slate);opacity:.7}
+/* Admin, Volunteers: a card for each course date and a row for each volunteer */
+.vd{margin:0 0 24px;padding:24px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white)}
+.vd-head{display:flex;flex-wrap:wrap;gap:16px 24px;justify-content:space-between;align-items:flex-start}
+.vd h4{margin:0;font-size:19px}
+.vd-when{margin:2px 0 0;color:var(--slate);font-size:15px}
+.vd-places{display:flex;gap:10px;align-items:center}
+.vd-places label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--slate)}
+.vd-places input{width:68px;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--white);font:inherit;font-size:15px;color:var(--navy)}
+.vd-count{margin:14px 0 0;font-size:15px;color:var(--slate)}.vd-count b{color:var(--navy)}
+.vd-short{margin:12px 0 0;padding:10px 14px;border-radius:8px;background:#FBEDEA;color:#8A2A1B;font-size:14px}
+.vd-none{margin:14px 0 0;color:var(--slate);font-size:15px}
+.vp-list{list-style:none;margin:18px 0 0;padding:0}
+.vp{display:grid;gap:10px 24px;padding:16px 0;border-top:1px solid var(--line);font-size:15px;overflow-wrap:anywhere}
+.vp>*{min-width:0}
+.vp p{margin:0}.vp p+p{margin-top:6px}
+.vp .muted{color:var(--slate);font-size:14px}
+.vp-pill{display:inline-block;margin-left:6px;padding:2px 10px;border-radius:99px;background:var(--sand);color:var(--navy);font-size:12px;font-weight:600;white-space:nowrap}
+.vp.is-confirmed .vp-pill{background:#E3F1F2;color:var(--teal-ink)}
+.vp.is-requested .vp-pill{background:#FBF0D5;color:#6B4A00}
+.vp.is-declined .vp-who,.vp.is-cancelled .vp-who,.vp.is-absent .vp-who{opacity:.65}
+.vp .vp-note{padding:8px 12px;border-left:3px solid #E0B04A;background:#FDF8EA}
+.vp .vp-warn{color:#8A2A1B;font-weight:600}
+.vp-act{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;align-items:center}
+.vp-act select{min-height:36px;max-width:100%;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--white);font:inherit;font-size:14px;color:var(--navy)}
+.vp-more summary,.vd-add summary{cursor:pointer;color:var(--teal-ink);font-weight:600;font-size:14px}
+.vp-more[open] summary,.vd-add[open]>summary{margin-bottom:12px}
+.vd-add .form{max-width:640px}
+.vp-mail{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:8px;font-size:14px}
+.vp-mail li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.vp-edit{max-width:640px}
+.vd .table-wrap{position:relative}.vd .admin-table{min-width:760px}.vd .admin-table .actions{display:table-cell}
+@media (min-width:900px){.vp{grid-template-columns:minmax(220px,1fr) minmax(0,1.3fr) 310px}.vp-act{justify-content:flex-end}.vp-more{grid-column:1/-1}}
 .btn.small{min-height:36px;padding:0 14px;font-size:13px}
 .btn.danger{color:#8A2A1B;border-color:#E6B9B0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

@@ -1,9 +1,11 @@
 // Volunteer scanning models on a course date (migration 0023). Owner, 17 December 2026.
-//   Sign-up (/volunteer/, worker/index.js)  the volunteer chooses one or more course dates. Each date becomes a request;
-//                                           the volunteer is emailed a receipt and the owner an alert (bookings@).
-//   Admin (/admin/volunteers/)              the team confirms each request, puts it on the reserve list or declines it,
-//                                           against the places set for the date (at least 6). Confirming emails the date, times,
-//                                           venue and what to wear; the reserve list gets its own email.
+//   Sign-up (/volunteer/, worker/index.js)  the volunteer chooses one or more course dates and ticks every required box.
+//                                           Each date is then settled at once (owner, 18 Dec 2026): confirmed while the date has
+//                                           places, else the reserve list, with the email for it. Only a volunteer who wrote
+//                                           something for us to read in advance, or who signs up on the day, waits for the team
+//                                           (status requested, and a receipt). The owner gets an alert either way (bookings@).
+//   Admin (/admin/volunteers/)              one click accepts, declines or cancels; the places for each date (at least 6) are set
+//                                           there. Accepting emails the date, times, venue and what to wear.
 //   7 and 3 days before                     confirmed volunteers are listed in the owner's course brief
 //                                           (worker/course-delegates.js briefs and the Courses page).
 //   Course day, from the finish time        a confirmed volunteer gets a feedback link; one reminder three days later.
@@ -69,7 +71,7 @@ export function courseKey(value, now = Date.now()) {
   return { slug: m[1], date: m[2], info: i, label: `${i.title}, ${longDate(m[2])}` };
 }
 // Every date on the website, for the admin forms (past dates too, so volunteers can be added after a course).
-const dateOptions = () => (SITE.courses || []).flatMap((c) => (c.dates || []).map((d) => [`${c.slug}@${d.date}`, `${c.title}, ${d.date}`]));
+const dateOptions = () => (SITE.courses || []).flatMap((c) => (c.dates || []).map((d) => [`${c.slug}@${d.date}`, `${c.title}, ${plainDate(d.date)}`]));
 
 // ---------- The volunteer's own link: id plus an HMAC with the course feedback secret ----------
 const SECRETS = new WeakMap();
@@ -113,6 +115,17 @@ const countOf = async (env, slug, date, status) => (await env.DB.prepare('SELECT
 const saveNeeds = (env, id, needs) => env.DB.prepare("INSERT INTO course_volunteer_details (volunteer_id, needs) VALUES (?, ?) ON CONFLICT (volunteer_id) DO UPDATE SET needs = excluded.needs, updated_at = datetime('now')").bind(id, needs).run();
 const needsOf = async (env, id) => (await env.DB.prepare('SELECT needs FROM course_volunteer_details WHERE volunteer_id = ?').bind(id).first('needs')) || '';
 
+// Confirms a new request while the date has places, else puts it on the reserve list, and queues the email for it, all in one
+// step: the places are counted inside the update, so two people signing up together never both get the last one.
+async function settle(env, id, k, places) {
+  const r = await env.DB.batch([
+    env.DB.prepare("UPDATE course_volunteers SET decided_at = datetime('now'), status = CASE WHEN (SELECT COUNT(*) FROM course_volunteers c WHERE c.course_slug = ? AND c.course_date = ? AND c.status = 'confirmed') < ? THEN 'confirmed' ELSE 'reserve' END WHERE id = ? AND status = 'requested'").bind(k.slug, k.date, places, id),
+    env.DB.prepare("INSERT OR IGNORE INTO course_volunteer_mail (volunteer_id, kind) SELECT id, CASE status WHEN 'confirmed' THEN 'confirm' ELSE 'reserve' END FROM course_volunteers WHERE id = ? AND status IN ('confirmed', 'reserve')").bind(id),
+    env.DB.prepare("SELECT v.status, m.id AS mail FROM course_volunteers v LEFT JOIN course_volunteer_mail m ON m.volunteer_id = v.id AND m.status = 'queued' WHERE v.id = ?").bind(id),
+  ]);
+  return r[2].results[0];
+}
+
 export async function recordSignup(env, signupId, d, keys, now = Date.now()) {
   const out = { notices: [], mail: [] };
   const ready = await volunteersReady(env);
@@ -128,10 +141,16 @@ export async function recordSignup(env, signupId, d, keys, now = Date.now()) {
       // Signing up again for the same date: what they tell us now replaces what they told us before.
       if (existing && d.notes) await env.DB.prepare('UPDATE course_volunteers SET notes = ? WHERE id = ?').bind(d.notes, row.id).run();
       if (d.needs) await saveNeeds(env, row.id, d.needs);
-      rows.push({ ...k, id: row.id, status: row.status, existing, confirmed: await countOf(env, k.slug, k.date, 'confirmed'), places: await placesFor(env, k.slug, k.date) });
+      const places = await placesFor(env, k.slug, k.date);
+      if (!existing && !d.notes && k.date > londonNow(now).day) {
+        const s = await settle(env, row.id, k, places);
+        row.status = s.status;
+        if (s.mail) out.mail.push(s.mail);
+      }
+      rows.push({ ...k, id: row.id, status: row.status, existing, confirmed: await countOf(env, k.slug, k.date, 'confirmed'), places });
     }
-    // One receipt per sign-up, listing every date it asked for (compose reads them by signup_id).
-    const first = rows.find((x) => !x.existing);
+    // One receipt per sign-up, listing every date that waits for the team (compose reads them by signup_id).
+    const first = rows.find((x) => !x.existing && x.status === 'requested');
     if (first) {
       await env.DB.prepare("INSERT OR IGNORE INTO course_volunteer_mail (volunteer_id, kind) VALUES (?, 'received')").bind(first.id).run();
       const m = await env.DB.prepare("SELECT id FROM course_volunteer_mail WHERE volunteer_id = ? AND kind = 'received' AND status = 'queued'").bind(first.id).first();
@@ -141,7 +160,7 @@ export async function recordSignup(env, signupId, d, keys, now = Date.now()) {
   const key = `volunteer_signup:${signupId}`;
   await queueStmt(env, { key, kind: 'volunteer_signup', to: BOOKINGS, toName: 'Wavelength', data: {
     name, email: d.email, phone: d.phone, role, notes: d.notes, needs: d.needs || '', other: d.other,
-    dates: rows.map((x) => ({ label: x.label, already: x.existing ? x.status : '', confirmed: x.confirmed, places: x.places })),
+    dates: rows.map((x) => ({ label: x.label, already: x.existing ? x.status : '', status: x.status, confirmed: x.confirmed, places: x.places })),
     ready,
   } }).run();
   out.notices.push(key);
@@ -151,11 +170,11 @@ export async function recordSignup(env, signupId, d, keys, now = Date.now()) {
 // ---------- Emails to the volunteer ----------
 const people = (n) => `${n} ${n === 1 ? 'volunteer' : 'volunteers'}`;
 // v: the course_volunteers row. o: { link, dates (the receipt: every date this sign-up asked for), consent (what they agreed
-// to online, worker/volunteer-consent.js; null when added by hand) }.
+// to online, worker/volunteer-consent.js; null when added by hand), full (no receipt carried the terms in full, so this one does) }.
 // "Dear Sarah": the first name from the form, else the first word of the name, else "volunteer" (owner, 17 Dec 2026).
 export const firstName = (v) => clip(v.first_name, 80) || String(v.name || '').trim().split(/\s+/)[0] || 'volunteer';
 
-export function composeVolunteer(v, kind, { link = '', dates = [], consent = null } = {}) {
+export function composeVolunteer(v, kind, { link = '', dates = [], consent = null, full = false } = {}) {
   const title = v.course_title, when = v.course_date ? longDate(v.course_date) : '';
   const first = firstName(v);
   const dear = `Dear ${first},\n\n`;
@@ -166,17 +185,17 @@ export function composeVolunteer(v, kind, { link = '', dates = [], consent = nul
     const lines = list.map((x) => `${x.course_title}, ${longDate(x.course_date)}${x.venue ? `, ${x.venue}` : ''}`);
     const html = `<div style="${P}">Thank you for offering to volunteer as a scanning model. We have your request for:</div>
 ${cardBox(lines.map((l, i) => [list.length === 1 ? 'Course date' : `Date ${i + 1}`, `<b>${esc(l)}</b>`]))}
-<div style="${P}"><b style="color:#0F1E33;">Your place is not confirmed yet.</b> Each course needs a set number of volunteers, so the course team will email you to confirm your place, or to offer you the reserve list, before the day.</div>
+<div style="${P}"><b style="color:#0F1E33;">Your place is not confirmed yet.</b> The course team reads what you told us first, then emails you to confirm your place, or to offer you the reserve list, before the day.</div>
 <div style="${P}">On the day, delegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.</div>
 ${terms.html}
 <div style="margin:0 0 28px 0;">If your plans change, just reply to this email.</div>`;
-    const text = `Thank you for offering to volunteer as a scanning model. We have your request for:\n\n${lines.join('\n')}\n\nYour place is not confirmed yet. Each course needs a set number of volunteers, so the course team will email you to confirm your place, or to offer you the reserve list, before the day.\n\nOn the day, delegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.\n\n${terms.text}\n\nIf your plans change, just reply to this email.`;
+    const text = `Thank you for offering to volunteer as a scanning model. We have your request for:\n\n${lines.join('\n')}\n\nYour place is not confirmed yet. The course team reads what you told us first, then emails you to confirm your place, or to offer you the reserve list, before the day.\n\nOn the day, delegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.\n\n${terms.text}\n\nIf your plans change, just reply to this email.`;
     return wrap('We have your volunteer request', 'Volunteer request received', 'Thank you for volunteering', html, text, termsInFull(consent));
   }
   if (kind === 'confirm') {
     const i = courseInfo(v.course_slug, v.course_date);
     if (!i) return null;
-    const terms = termsLine(consent);
+    const terms = termsLine(consent, full);
     const wear = 'A two-piece outfit, such as loose trousers or shorts and a vest top or T-shirt.';
     const html = `<div style="margin:0 0 26px 0;">Thank you for volunteering. Your place as a scanning model is confirmed. You will also get the chance to try scanning yourself.</div>
 ${cardBox([['Date', `<b>${esc(when)}</b><br>${esc(arrival(i))}`], ['Venue', `<b>${esc(i.venue)}</b><br>${esc(i.address)}`], ['What to wear', esc(wear)]])}
@@ -186,15 +205,17 @@ ${terms.html}
 <div style="${P}">After the course we email you a short feedback form. When you send it, your ${CERT_TITLE} arrives by email.</div>
 <div style="margin:0 0 28px 0;">If you can no longer come, please reply as soon as you can, so we can offer your place to someone on the reserve list.</div>`;
     const text = `Thank you for volunteering. Your place as a scanning model is confirmed. You will also get the chance to try scanning yourself.\n\n${title}\n${when}\n${arrival(i)}\n${i.venue}, ${i.address}\n\nWhat to wear: ${wear}\n\nLunch and refreshments are provided. ${v.needs ? `You told us about your dietary or access requirements: ${v.needs}. If anything has changed, reply to this email.` : 'If you have any dietary or access requirements, just reply to this email.'}\n\nDelegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.\n\n${terms.text}\n\nAfter the course we email you a short feedback form. When you send it, your ${CERT_TITLE} arrives by email.\n\nIf you can no longer come, please reply as soon as you can, so we can offer your place to someone on the reserve list.`;
-    return wrap(`Your volunteer place is confirmed: ${title}, ${longDate(v.course_date, { day: 'numeric', month: 'long' })}`, 'Volunteer place confirmed', title, html, text);
+    return wrap(`Your volunteer place is confirmed: ${title}, ${longDate(v.course_date, { day: 'numeric', month: 'long' })}`, 'Volunteer place confirmed', title, html, text, full ? termsInFull(consent) : undefined);
   }
   if (kind === 'reserve') {
     if (!courseInfo(v.course_slug, v.course_date)) return null;
     const open = `Thank you for offering to volunteer on ${title}, ${when}. All the volunteer places for this date are now filled, so we have put you on the reserve list.`;
+    const terms = full ? termsLine(consent, true) : { html: '', text: '' };
     const html = `<div style="${P}">${esc(open)}</div>
 <div style="${P}">If a place comes free, we will email you to confirm it, with the times, the venue and what to wear. Please do not come on the day unless we have confirmed your place.</div>
+${terms.html}
 <div style="margin:0 0 28px 0;">If you would rather not stay on the reserve list, just reply to this email.</div>`;
-    return wrap(`You are on the volunteer reserve list: ${title}, ${longDate(v.course_date, { day: 'numeric', month: 'long' })}`, 'Reserve list', 'You are on the reserve list', html, `${open}\n\nIf a place comes free, we will email you to confirm it, with the times, the venue and what to wear. Please do not come on the day unless we have confirmed your place.\n\nIf you would rather not stay on the reserve list, just reply to this email.`);
+    return wrap(`You are on the volunteer reserve list: ${title}, ${longDate(v.course_date, { day: 'numeric', month: 'long' })}`, 'Reserve list', 'You are on the reserve list', html, `${open}\n\nIf a place comes free, we will email you to confirm it, with the times, the venue and what to wear. Please do not come on the day unless we have confirmed your place.${terms.text ? `\n\n${terms.text}` : ''}\n\nIf you would rather not stay on the reserve list, just reply to this email.`, full ? termsInFull(consent) : undefined);
   }
   if (kind === 'feedback' || kind === 'reminder') {
     if (!link) return null;
@@ -221,7 +242,7 @@ ${review ? `<div style="${P}"><b style="color:#0F1E33;">Would you leave us a Goo
 }
 
 // Who should get each kind of email: anything else is held.
-const SENDABLE = { received: (s) => s !== 'cancelled' && s !== 'declined', reserve: (s) => s === 'reserve', confirm: (s) => s === 'confirmed', feedback: (s) => s === 'confirmed', reminder: (s) => s === 'confirmed', certificate: (s) => s === 'confirmed' };
+const SENDABLE = { received: (s) => s === 'requested', reserve: (s) => s === 'reserve', confirm: (s) => s === 'confirmed', feedback: (s) => s === 'confirmed', reminder: (s) => s === 'confirmed', certificate: (s) => s === 'confirmed' };
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 // Sends one course_volunteer_mail row, claimed first so two runs never send the same email. The claim and the volunteer
@@ -238,8 +259,10 @@ export async function deliverVolunteer(env, mailId, now = Date.now()) {
   try {
     if (!v || !SENDABLE[m.kind] || !SENDABLE[m.kind](v.status)) { await set('held', `Not sent: the volunteer is ${v ? v.status : 'not found'}`); return 'held'; }
     if (m.kind === 'confirm') v.needs = await needsOf(env, v.id);
-    const dates = m.kind === 'received' && v.signup_id ? ((await env.DB.prepare('SELECT course_title, course_date, venue FROM course_volunteers WHERE signup_id = ? ORDER BY course_date').bind(v.signup_id).all()).results || []) : [];
-    msg = composeVolunteer(v, m.kind, { dates, consent: m.kind === 'received' || m.kind === 'confirm' ? await consentFor(env, v.email) : null, link: m.kind === 'feedback' || m.kind === 'reminder' ? ORIGIN + (await volunteerFeedbackPath(env, v.id)) : '' });
+    const dates = m.kind === 'received' && v.signup_id ? ((await env.DB.prepare('SELECT course_title, course_date, venue FROM course_volunteers WHERE signup_id = ? AND status = \'requested\' ORDER BY course_date').bind(v.signup_id).all()).results || []) : [];
+    const decision = m.kind === 'confirm' || m.kind === 'reserve';
+    const full = decision && !!v.signup_id && !(await env.DB.prepare("SELECT 1 AS x FROM course_volunteer_mail m JOIN course_volunteers v ON v.id = m.volunteer_id WHERE v.signup_id = ? AND m.kind = 'received' AND m.status = 'sent'").bind(v.signup_id).first());
+    msg = composeVolunteer(v, m.kind, { dates, full, consent: m.kind === 'received' || decision ? await consentFor(env, v.email) : null, link: m.kind === 'feedback' || m.kind === 'reminder' ? ORIGIN + (await volunteerFeedbackPath(env, v.id)) : '' });
     if (!msg) { await set('held', 'The course date is not on the website'); return 'held'; }
     if (m.kind === 'certificate') attachments = [{ content: b64(volunteerCertificatePdf(v)), mime_type: 'application/pdf', name: pdfName(v) }];
   } catch (e) {
@@ -436,36 +459,60 @@ export async function courseVolunteersHtml(env, now = Date.now()) {
   for (const v of vs) if (!dates.has(`${v.course_slug}@${v.course_date}`)) dates.set(`${v.course_slug}@${v.course_date}`, { slug: v.course_slug, date: v.course_date, title: v.course_title });
   const mail = (v, k) => {
     const m = ms.find((x) => x.volunteer_id === v.id && x.kind === k);
-    if (!m && !['confirm', 'feedback', 'certificate'].includes(k)) return '';
-    const text = !m ? 'not sent' : m.status === 'sent' ? `sent ${esc(String(m.sent_at).slice(0, 16))}` : `<b>${esc(m.status)}</b>${m.error ? `: ${esc(m.error)}` : ''}`;
     const can = v.status === 'confirmed' && (k === 'confirm' ? v.course_date >= today : k === 'feedback' ? v.course_date <= today && !v.cert_code : k === 'certificate' && !!v.cert_code);
     if (!m && !can) return '';
-    return `<div>${KINDS[k]}: ${text}${can ? ` <form method="post" style="display:inline"><input type="hidden" name="action" value="vol_send"><input type="hidden" name="id" value="${v.id}"><input type="hidden" name="kind" value="${k}"><button class="btn btn-ghost small" type="submit">${m ? 'Send again' : 'Send now'}</button></form>` : ''}</div>`;
+    const text = !m ? 'not sent' : m.status === 'sent' ? `sent ${esc(String(m.sent_at).slice(0, 16))}` : `<b>${esc(m.status)}</b>${m.error ? `: ${esc(m.error)}` : ''}`;
+    return `<li><span>${KINDS[k]}: ${text}</span>${can ? ` <form method="post"><input type="hidden" name="action" value="vol_send"><input type="hidden" name="id" value="${v.id}"><input type="hidden" name="kind" value="${k}"><button class="btn btn-ghost small" type="submit">${m ? 'Send again' : 'Send now'}</button></form>` : ''}</li>`;
   };
+  // An email that did not go shows without opening anything.
+  const stuck = (v) => ms.some((m) => m.volunteer_id === v.id && ['failed', 'unknown'].includes(m.status));
+  const move = (v, status, label, style = 'btn-ghost', ask = '') => `<form method="post"${ask ? ` onsubmit="return confirm(this.dataset.confirm)" data-confirm="${esc(ask)}"` : ''}><input type="hidden" name="action" value="vol_status"><input type="hidden" name="id" value="${v.id}"><input type="hidden" name="status" value="${status}"><button class="btn ${style} small" type="submit" aria-label="${esc(`${label}: ${v.name}`)}">${label}</button></form>`;
+  const buttons = (v) => {
+    if (v.status === 'requested') return move(v, 'confirmed', 'Accept', 'btn-teal') + move(v, 'reserve', 'Reserve list') + move(v, 'declined', 'Decline');
+    if (v.status === 'reserve') return move(v, 'confirmed', 'Accept', 'btn-teal') + move(v, 'declined', 'Decline');
+    if (v.status !== 'confirmed') return move(v, 'confirmed', v.status === 'absent' ? 'They did come' : 'Accept');
+    if (v.cert_code) return '';
+    return v.course_date <= today ? move(v, 'absent', 'Did not come') : move(v, 'cancelled', 'Cancel place', 'btn-ghost', `Cancel the place of ${v.name}? No email is sent, so please let them know.`);
+  };
+  const ORDER = ['requested', 'confirmed', 'reserve', 'absent', 'cancelled', 'declined'];
+  const LABEL = { ...Object.fromEntries(STATUSES), requested: 'Waiting for you', absent: 'Did not come' };
+  const contact = (v) => `<a class="text-link" href="mailto:${esc(v.email)}">${esc(v.email)}</a>${v.phone ? `<br>${esc(v.phone)}` : ''}`;
+  const person = (v) => `<li class="vp is-${v.status}">
+      <div class="vp-who"><b>${esc(v.name)}</b> <span class="vp-pill">${LABEL[v.status]}</span><br>${contact(v)}</div>
+      <div class="vp-info">${v.notes ? `<p class="vp-note"><b>Their note:</b> ${esc(v.notes)}</p>` : ''}${v.needs ? `<p><b>Dietary or access:</b> ${esc(v.needs)}</p>` : ''}${v.cert_code ? `<p>Certificate <a class="text-link" href="/elearning/certificate/${esc(v.cert_code)}/">${esc(v.cert_code)}</a></p>` : ''}${stuck(v) ? '<p class="vp-warn">An email did not go. See below.</p>' : ''}</div>
+      <div class="vp-act">${buttons(v)}</div>
+      <details class="vp-more"${stuck(v) ? ' open' : ''}><summary>Details and emails</summary>
+        <p class="muted">Asked ${esc(plainDate(String(v.created_at).slice(0, 10)))}${v.source === 'manual' ? ', added by the team' : ''}. ${esc(consentLabel(agreed.get(v.email)))}.${v.role ? ` ${esc(v.role)}.` : ''}</p>
+        <ul class="vp-mail">${Object.keys(KINDS).map((k) => mail(v, k)).join('') || '<li>No emails yet.</li>'}</ul>
+        <form class="form vp-edit" method="post"><input type="hidden" name="action" value="vol_update"><input type="hidden" name="id" value="${v.id}"><label>Dietary or access requirements<input name="needs" maxlength="500" value="${esc(v.needs)}"></label><label>Note<textarea class="short" name="notes" maxlength="1000" rows="2">${esc(v.notes)}</textarea></label><div><button class="btn btn-ghost small" type="submit">Save details</button></div></form>
+      </details></li>`;
   const cards = [...dates.values()].sort((a, b) => a.date.localeCompare(b.date)).map((c) => {
-    const here = vs.filter((v) => v.course_slug === c.slug && v.course_date === c.date);
+    const here = vs.filter((v) => v.course_slug === c.slug && v.course_date === c.date).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.id - b.id);
     const places = (ps.find((p) => p.course_slug === c.slug && p.course_date === c.date) || {}).places ?? DEFAULT_PLACES;
     const n = (s) => here.filter((v) => v.status === s).length;
     const short = shortfall(n('confirmed'), places), over = n('confirmed') - places;
-    const rows = here.map((v) => `<tr><td><b>${esc(v.name)}</b><br><a class="text-link" href="mailto:${esc(v.email)}">${esc(v.email)}</a>${v.phone ? `<br>${esc(v.phone)}` : ''}</td><td>${v.role ? `${esc(v.role)}<br>` : ''}<span class="muted">Asked ${esc(String(v.created_at).slice(0, 10))}${v.source === 'manual' ? ', added by the team' : ''}<br>${esc(consentLabel(agreed.get(v.email)))}</span>${v.cert_code ? `<br><a class="text-link" href="/elearning/certificate/${esc(v.cert_code)}/">${esc(v.cert_code)}</a>` : ''}</td>
-      <td><form method="post"><input type="hidden" name="action" value="vol_status"><input type="hidden" name="id" value="${v.id}"><select name="status" aria-label="Status of ${esc(v.name)}">${opts(STATUSES, v.status)}</select> <button class="btn btn-ghost small" type="submit">Save</button></form></td>
-      <td>${Object.keys(KINDS).map((k) => mail(v, k)).join('')}</td>
-      <td><form method="post"><input type="hidden" name="action" value="vol_update"><input type="hidden" name="id" value="${v.id}"><label>Dietary or access<input name="needs" maxlength="500" value="${esc(v.needs)}" aria-label="Dietary or access requirements of ${esc(v.name)}"></label><label>To know in advance<textarea name="notes" maxlength="1000" rows="2" aria-label="What ${esc(v.name)} would like us to know in advance">${esc(v.notes)}</textarea></label> <button class="btn btn-ghost small" type="submit">Save</button></form></td></tr>`).join('');
-    return `<section style="margin:0 0 30px"><h4 style="margin:0 0 6px;font-size:18px">${esc(c.title)}, ${esc(longDate(c.date))}</h4>
-    ${short ? `<p class="admin-summary" style="color:#9B2C2C"><b>${esc(short)}</b>${n('requested') || n('reserve') ? ' Confirm someone waiting for you or on the reserve list below.' : ' Nobody else has asked for this date yet: add a volunteer below, or share the /volunteer/ link.'}</p>` : ''}
-    <p class="admin-summary"><b>${n('confirmed')} of ${places} places confirmed${over > 0 ? `, ${people(over)} more than the places set` : ''}.</b> ${n('requested')} waiting for you, ${n('reserve')} on the reserve list.</p>
-    <form method="post" style="margin:0 0 10px"><input type="hidden" name="action" value="vol_places"><input type="hidden" name="course" value="${esc(c.slug)}@${esc(c.date)}"><label>Volunteer places for this date <input name="places" type="number" min="0" max="40" value="${places}" style="width:5em"></label> <button class="btn btn-ghost small" type="submit">Set places</button></form>
-    ${here.length ? `<div class="table-wrap"><table class="table admin-table"><thead><tr><th scope="col">Volunteer</th><th scope="col">Asked</th><th scope="col">Status</th><th scope="col">Emails</th><th scope="col">Dietary, access and notes</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="admin-summary">No volunteers have chosen this date yet.</p>'}</section>`;
+    return `<section class="vd"><div class="vd-head"><div><h4>${esc(c.title)}</h4><p class="vd-when">${esc(longDate(c.date))}</p></div>
+      <form class="vd-places" method="post"><input type="hidden" name="action" value="vol_places"><input type="hidden" name="course" value="${esc(c.slug)}@${esc(c.date)}"><label>Volunteers needed<input name="places" type="number" min="0" max="40" value="${places}"></label><button class="btn btn-ghost small" type="submit">Set</button></form></div>
+    <p class="vd-count"><b>${n('confirmed')} of ${places} places confirmed${over > 0 ? `, ${people(over)} more than the places set` : ''}.</b>${n('requested') ? ` <b>${n('requested')} waiting for you.</b>` : ''}${n('reserve') ? ` ${n('reserve')} on the reserve list.` : ''}</p>
+    ${short && c.date >= today ? `<p class="vd-short"><b>${esc(short)}</b>${n('requested') || n('reserve') ? ' Accept someone below.' : ' Share the /volunteer/ link, or add a volunteer below.'}</p>` : ''}
+    ${here.length ? `<ul class="vp-list">${here.map(person).join('')}</ul>` : '<p class="vd-none">No volunteers have chosen this date yet.</p>'}</section>`;
   }).join('');
+  // Sign-ups without a course date: pick one and accept (owner, 18 Dec 2026).
+  const { results: free = [] } = await env.DB.prepare('SELECT * FROM volunteers s WHERE NOT EXISTS (SELECT 1 FROM course_volunteers v WHERE v.signup_id = s.id) ORDER BY s.id DESC LIMIT 200').all();
+  const ahead = dateOptions().filter(([k]) => k.split('@')[1] >= today);
+  const undated = !free.length ? '' : `<section class="vd"><div class="vd-head"><div><h4>Any date</h4><p class="vd-when">They signed up without choosing a course date. Pick a date and accept: they get the confirmation email.</p></div></div>
+    <ul class="vp-list">${free.map((s) => `<li class="vp"><div class="vp-who"><b>${esc(`${s.first_name} ${s.last_name}`)}</b><br>${contact(s)}</div>
+      <div class="vp-info">${s.notes ? `<p class="vp-note"><b>Their note:</b> ${esc(s.notes)}</p>` : ''}<p class="muted">Signed up ${esc(plainDate(String(s.created_at).slice(0, 10)))}. ${esc(consentLabel(agreed.get(s.email)))}.</p></div>
+      ${ahead.length ? `<form class="vp-act" method="post"><input type="hidden" name="action" value="vol_accept"><input type="hidden" name="id" value="${s.id}"><select name="course" aria-label="Course date for ${esc(s.first_name)} ${esc(s.last_name)}" required>${opts(ahead)}</select><button class="btn btn-teal small" type="submit">Accept</button></form>` : '<p class="muted">No course dates on the website yet.</p>'}</li>`).join('')}</ul></section>`;
   const fb = fs.map((f) => `<tr${f.flagged ? ' style="background:#FBEAEA"' : ''}><td>${f.flagged ? '<b>Needs attention</b><br>' : ''}${esc(f.name)}<br><a class="text-link" href="mailto:${esc(f.email)}">${esc(f.email)}</a>${f.phone ? `<br>${esc(f.phone)}` : ''}<br><span class="muted">${esc(f.course_date)}</span></td><td>Overall ${f.overall}/5<br>Explained ${f.explained}/5<br>Dignity ${f.dignity}/5<br>Consent ${f.consent}/5<br>Comfort ${f.comfort}/5</td><td>Chaperone: ${esc((CHAPERONE.find(([k]) => k === f.chaperone) || [])[1] || '–')}<br>Again: ${esc(f.again)}</td><td>${f.concerns ? `<b>Concern:</b> ${esc(f.concerns_text)}` : 'No concerns'}${f.comments ? `<br>${esc(f.comments)}` : ''}${f.quote_ok ? '<br><span class="muted">May be quoted</span>' : ''}</td></tr>`).join('');
   return `<h3 style="margin:28px 0 10px">Course volunteers</h3>
-  <p class="admin-summary">Volunteers choose a course date at /volunteer/. Each request waits here for you: <b>Confirmed</b> emails them the date, times, venue and what to wear; <b>Reserve list</b> emails them that the places are filled; <b>Declined</b> sends nothing. Each date needs at least its places (${DEFAULT_PLACES} unless you change them); a date with fewer confirmed is flagged here and in the course briefs. You can still confirm more than the places, from the reserve list for example. Before the course ends, set anyone who did not come to <b>Absent</b>: they then get no feedback link and no certificate. Everyone confirmed gets the feedback link from the finish time, and their ${CERT_TITLE} when they send it.</p>
+  <p class="admin-summary">Volunteers are <b>confirmed automatically</b>, with an email giving the date, times, venue and what to wear, until a date has the number you need. After that they join the reserve list automatically. Only someone who left you a note, or who signs up on the day itself, waits here for you to press <b>Accept</b>. Before a course ends, press <b>Did not come</b> for anyone absent: everyone else confirmed gets the feedback link, then their certificate.</p>
   ${cards || '<p class="admin-summary">No course dates on the website.</p>'}
-  <h3 style="margin:28px 0 10px">Add a volunteer to a course date</h3>
-  <form class="form" method="post" style="max-width:640px"><input type="hidden" name="action" value="vol_add"><label>Course date<select name="course" required>${opts(dateOptions())}</select></label><label>Name<input name="name" maxlength="120" required></label><label>Email<input name="email" type="email" maxlength="160" required></label><label>Best contact number (optional here)<input name="phone" type="tel" maxlength="40"></label><label>Dietary or access requirements (optional)<input name="needs" maxlength="500"></label><label>Anything they would like us to know in advance (optional)<textarea name="notes" maxlength="1000" rows="2"></textarea></label><label>Status<select name="status">${opts(STATUSES.slice(0, 3), 'confirmed')}</select></label><label>Email<select name="notify"><option value="no">Do not email them now</option><option value="yes">Send the confirmation or reserve email now</option></select></label><div><button class="btn btn-ghost small" type="submit">Add volunteer</button></div></form>
+  ${undated}
+  <details class="vd vd-add"><summary>Add a volunteer by hand</summary>
+  <form class="form" method="post"><input type="hidden" name="action" value="vol_add"><label>Course date<select name="course" required>${opts(dateOptions())}</select></label><label>Name<input name="name" maxlength="120" required></label><label>Email<input name="email" type="email" maxlength="160" required></label><label>Contact number (optional)<input name="phone" type="tel" maxlength="40"></label><label>Dietary or access requirements (optional)<input name="needs" maxlength="500"></label><label>Note (optional)<textarea class="short" name="notes" maxlength="1000" rows="2"></textarea></label><label class="consent"><input type="checkbox" name="notify" value="yes" checked><span>Email them the confirmation now</span></label><div><button class="btn btn-teal small" type="submit">Add and confirm</button></div></form></details>
   <h3 style="margin:28px 0 10px">Volunteer feedback</h3>
-  ${fs.length ? `<p class="admin-summary">${fs.length} form${fs.length === 1 ? '' : 's'}, ${fs.filter((f) => f.flagged).length} needing attention (a concern raised, or dignity or consent scored 3 or lower). You are emailed every form as it arrives.</p><div class="table-wrap"><table class="table admin-table"><thead><tr><th scope="col">Volunteer</th><th scope="col">Scores</th><th scope="col">Chaperone and again</th><th scope="col">What they told us</th></tr></thead><tbody>${fb}</tbody></table></div>` : '<p class="admin-summary">No volunteer feedback yet.</p>'}
-  <h3 style="margin:28px 0 10px">All sign-ups</h3>`;
+  ${fs.length ? `<p class="admin-summary">${fs.length} form${fs.length === 1 ? '' : 's'}, ${fs.filter((f) => f.flagged).length} needing attention (a concern raised, or dignity or consent scored 3 or lower). You are emailed every form as it arrives.</p><div class="table-wrap"><table class="table admin-table"><thead><tr><th scope="col">Volunteer</th><th scope="col">Scores</th><th scope="col">Chaperone and again</th><th scope="col">What they told us</th></tr></thead><tbody>${fb}</tbody></table></div>` : '<p class="admin-summary">No volunteer feedback yet.</p>'}`;
 }
 
 export async function volunteerAdminPost(env, f, now = Date.now()) {
@@ -512,6 +559,16 @@ export async function volunteerAdminPost(env, f, now = Date.now()) {
     if (status === 'requested') return 'Volunteer added as requested. No email was sent.';
     const msg = await decide(id, status, row, f.get('notify') === 'yes');
     return `Volunteer added. ${msg.replace(/Saved\.? ?/, '')}`.trim();
+  }
+  // A sign-up without a course date, accepted for one.
+  if (action === 'vol_accept') {
+    const k = courseKey(f.get('course'), now);
+    const s = k ? await env.DB.prepare('SELECT * FROM volunteers WHERE id = ?').bind(Number(f.get('id'))).first() : null;
+    if (!s) return 'Choose a course date that has not passed.';
+    const r = await env.DB.prepare("INSERT OR IGNORE INTO course_volunteers (signup_id, course_slug, course_date, course_title, venue, name, first_name, email, phone, notes, source) VALUES (?,?,?,?,?,?,?,?,?,?,'form')")
+      .bind(s.id, k.slug, k.date, k.info.title, k.info.venue, `${s.first_name} ${s.last_name}`.trim(), s.first_name || '', s.email, s.phone || '', s.notes || '').run();
+    if (!(r.meta && r.meta.changes)) return 'That email address is already a volunteer on this date.';
+    return decide(r.meta.last_row_id, 'confirmed', await env.DB.prepare('SELECT * FROM course_volunteers WHERE id = ?').bind(r.meta.last_row_id).first());
   }
   const id = Number(f.get('id'));
   const row = id ? await env.DB.prepare('SELECT * FROM course_volunteers WHERE id = ?').bind(id).first() : null;

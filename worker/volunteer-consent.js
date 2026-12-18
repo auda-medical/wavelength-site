@@ -30,7 +30,7 @@ export async function consentLists(env) {
   try { for (const c of (await env.DB.prepare('SELECT signup_id, email, terms_version, agreed_at FROM volunteer_consents ORDER BY id').all()).results || []) { by.email.set(c.email, c); by.signup.set(c.signup_id, c); } } catch { /* before 0024 */ }
   return by;
 }
-export const consentLabel = (c) => (c ? `Terms agreed: ${c.terms_version}, ${plainDate(String(c.agreed_at).slice(0, 10))}` : 'Terms not agreed online');
+export const consentLabel = (c) => (c ? `Terms agreed ${plainDate(String(c.agreed_at).slice(0, 10))} (version ${c.terms_version})` : 'Terms not agreed online');
 
 // Three years after the last course date chosen (or the sign-up, with no date), unless that volunteer has a later course.
 export async function sweepConsents(env, today) {

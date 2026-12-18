@@ -125,7 +125,7 @@ export const POST_ROUTES = {
     create: 'admins.manage', name: 'admins.manage', role: 'admins.manage', grants: 'admins.manage', link: 'admins.manage',
     reset_password: 'admins.manage', reset_two_step: 'admins.manage', disable: 'admins.manage', restore: 'admins.manage', sign_out: 'admins.manage',
   },
-  '/admin/volunteers/': { contacted: 'volunteers.contacted', delete: 'records.delete', vol_status: 'volunteers.manage', vol_places: 'volunteers.manage', vol_send: 'volunteers.manage', vol_add: 'volunteers.manage', vol_update: 'volunteers.manage' },
+  '/admin/volunteers/': { contacted: 'volunteers.contacted', delete: 'records.delete', vol_status: 'volunteers.manage', vol_accept: 'volunteers.manage', vol_places: 'volunteers.manage', vol_send: 'volunteers.manage', vol_add: 'volunteers.manage', vol_update: 'volunteers.manage' },
   '/admin/joining/': Object.fromEntries(['join_venue', 'join_type', 'join_date', 'join_delete', 'join_approve', 'join_withdraw', 'join_send', 'join_by_hand'].map((a) => [a, 'joining.manage'])),
   '/admin/joining/pack/': { join_pack: 'joining.manage' }, // a file, not a form: see UPLOADS
   '/admin/logins/': { password_volunteer: 'logins.manage', password_admin: 'logins.manage' },

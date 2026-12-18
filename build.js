@@ -1876,7 +1876,7 @@ pages['/volunteer/'] = layout({
     <div class="sub-row"><label>First name<input name="first_name" autocomplete="given-name" required maxlength="80"></label><label>Last name<input name="last_name" autocomplete="family-name" required maxlength="80"></label></div>
     <div class="sub-row"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="160"></label><label>Best contact number<input name="phone" type="tel" autocomplete="tel" required maxlength="40"></label></div>
     <fieldset class="vol-dates"><legend>Which course dates can you come to?</legend>
-      ${volDates.length ? `<p class="form-note" style="margin:0 0 8px">Each course needs a set number of volunteers. We email you to confirm your place, or to offer you the reserve list, before the day.${volArrival.length ? ' ' + esc(volArrival.join(' ')) : ''}</p>` : ''}
+      ${volDates.length ? `<p class="form-note" style="margin:0 0 8px">We confirm your place by email straight away if there is one, or put you on the reserve list if the places are filled. If you leave us a note below, we read it first.${volArrival.length ? ' ' + esc(volArrival.join(' ')) : ''}</p>` : ''}
       ${volDates.map((d) => `<label class="consent"><input type="checkbox" name="dates" value="${esc(d.key)}"><span>${esc(d.label)}</span></label>`).join('')}
       <label class="consent"><input type="checkbox" name="dates" value="Any date: contact me when dates are set"${volDates.length ? '' : ' checked'}><span>Any date. Contact me when new dates are set.</span></label>
     </fieldset>
@@ -1891,7 +1891,7 @@ pages['/volunteer/thanks/'] = layout({
   title: 'Thank you for volunteering',
   pathname: '/volunteer/thanks/',
   noindex: true,
-  body: `${volHero('Thank you.', 'We have your details. If you chose a course date, we have emailed you a copy of your request. Your place is not confirmed yet: the Wavelength team will email you to confirm it, with the timings and the venue.')}
+  body: `${volHero('Thank you.', 'We have your details. If you chose a course date, please check your email now: it tells you whether your place is confirmed, with the timings and the venue. If you left us a note, we read it first and then email you.')}
 <section class="section"><div class="wrap"><p><a class="text-link" href="/volunteer/">Add another volunteer</a></p>${volLogout}</div></section>`,
 });
 

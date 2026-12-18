@@ -211,20 +211,19 @@ function helpers(env, req, acc, csrf) {
 async function volunteersHtml(env) {
   const { results = [] } = await env.DB.prepare('SELECT * FROM volunteers ORDER BY created_at DESC').all();
   const agreed = await consentLists(env);
-  const rows = results.map((r) => `<tr${r.contacted ? ' class="done"' : ''}>
+  const rows = results.map((r) => `<tr>
     <td>${esc(r.created_at.slice(0, 10))}<br><span class="muted">${esc(consentLabel(agreed.signup.get(r.id)))}</span></td>
     <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b><br><a class="text-link" href="mailto:${esc(r.email)}">${esc(r.email)}</a>${r.phone ? `<br>${esc(r.phone)}` : ''}</td>
-    <td>${esc(r.status)}${r.organisation ? `<br>${esc(r.organisation)}` : ''}${r.year ? `<br>${esc(r.year)}` : ''}</td>
     <td>${esc(r.dates) || '<span class="muted">Not given</span>'}</td>
     <td>${esc(r.notes)}</td>
     <td>${r.future_contact ? 'Yes' : 'No'}</td>
     <td class="actions">
-      <form method="post"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="action" value="contacted"><button class="btn btn-ghost small" type="submit">${r.contacted ? 'Mark not contacted' : 'Mark contacted'}</button></form>
       <form method="post" onsubmit="return confirm(this.dataset.confirm)" data-confirm="Delete ${esc(r.first_name)} ${esc(r.last_name)} permanently?${agreed.signup.has(r.id) ? ' The record of the terms they agreed to is kept for three years after the course.' : ''}"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="action" value="delete"><button class="btn btn-ghost small danger" type="submit">Delete</button></form>
     </td></tr>`).join('');
   return `<h2 class="display" style="font-size:34px;margin:0 0 8px">Volunteers</h2>` + (await courseVolunteersHtml(env)) + (results.length
-    ? `<p class="admin-summary">${results.length} volunteer${results.length === 1 ? '' : 's'}, ${results.filter((r) => !r.contacted).length} not yet contacted. <a class="text-link" href="/admin/volunteers/export.csv">Download as spreadsheet (CSV)</a></p>
-       <div class="table-wrap"><table class="table admin-table"><thead><tr><th scope="col">Signed up</th><th scope="col">Name and contact</th><th scope="col">Role</th><th scope="col">Dates</th><th scope="col">Notes</th><th scope="col">Future contact</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ? `<details class="vd vd-add"><summary>All sign-ups (${results.length})</summary>
+       <p class="admin-summary">Everyone who has filled in the form, whichever date they chose. Delete a sign-up here to remove the person and their course places. <a class="text-link" href="/admin/volunteers/export.csv">Download as spreadsheet (CSV)</a></p>
+       <div class="table-wrap"><table class="table admin-table"><thead><tr><th scope="col">Signed up</th><th scope="col">Name and contact</th><th scope="col">Dates</th><th scope="col">Notes</th><th scope="col">Future contact</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div></details>`
     : '<div class="empty-dates"><div><h3>No volunteers yet</h3><p>Sign-ups appear here as soon as someone submits the form at /volunteer/.</p></div></div>');
 }
 
@@ -336,7 +335,8 @@ async function adminRoute(req, env, ctx, url, p, s, who = null) {
         return redirect('/admin/volunteers/' + (m ? '?m=' + encodeURIComponent(m) : ''));
       }
       if (id && action === 'delete') { await env.DB.batch([...((await volunteersReady(env)) ? deleteSignupStmts(env, id) : []), env.DB.prepare('DELETE FROM volunteers WHERE id = ?').bind(id)]); await record('volunteer.delete', {}, 'volunteer', id); }
-      if (id && f.get('action') === 'contacted') { await env.DB.prepare('UPDATE volunteers SET contacted = 1 - contacted WHERE id = ?').bind(id).run(); await record('volunteer.contacted', {}, 'volunteer', id); }
+      // No longer on the page (owner, 18 Dec 2026: volunteers are emailed automatically); the column stays in the spreadsheet.
+      if (id && action === 'contacted') { await env.DB.prepare('UPDATE volunteers SET contacted = 1 - contacted WHERE id = ?').bind(id).run(); await record('volunteer.contacted', {}, 'volunteer', id); }
       return redirect('/admin/volunteers/');
     }
     const msg = clip(url.searchParams.get('m'), 300);

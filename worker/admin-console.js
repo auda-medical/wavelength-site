@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</
 export const SECTIONS = [
   { id: 'business', label: 'Business performance', about: 'Website, logbook, supervision, courses, tailored training, finance, owner time, marketing and the monthly report.' },
   { id: 'joining', label: 'Joining instructions', about: 'The email each course delegate gets before the day: venues, course text, reading packs, approval, and who has had it.' },
-  { id: 'volunteers', label: 'Volunteers', about: 'Scanning-model sign-ups: confirm them for course dates, reserve list, feedback, certificates, export.' },
+  { id: 'volunteers', label: 'Volunteers', about: 'Scanning models on each course date: who is confirmed, anyone waiting for you, feedback, certificates, export.' },
   { id: 'academy', label: 'Academy', about: 'Learners, certificates, attempts, feedback and exports.' },
   { id: 'supervisors', label: 'Supervisor verification', about: 'Applications, renewals, credential claims, people and the email outbox.' },
   { id: 'organisations', label: 'Organisations', about: 'The organisation directory, aliases, merges and requests.' },
