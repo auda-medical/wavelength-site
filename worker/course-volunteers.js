@@ -20,6 +20,7 @@ import SITE from './site-data.json';
 import { stampCertificate, unprintable } from './cert.js';
 import { queueStmt, deliver as deliverNotice } from './notify.js';
 import { send, finished } from './course-delegates.js';
+import { consentFor, consentLists, consentLabel, sweepConsents, termsLine, termsInFull } from './volunteer-consent.js';
 import { ORIGIN, BOOKINGS, esc, longDate, plainDate, addDays, reviewUrl, londonNow, courseInfo, branded, cardBox, button, P, A, SIGN, VOLUNTEER_PLACES, volunteerShortfall } from './course-mail.js';
 
 // How many volunteers a date needs until the team sets it on the Volunteers page (worker/course-mail.js: 6, owner 17 Dec 2026).
@@ -149,37 +150,42 @@ export async function recordSignup(env, signupId, d, keys, now = Date.now()) {
 
 // ---------- Emails to the volunteer ----------
 const people = (n) => `${n} ${n === 1 ? 'volunteer' : 'volunteers'}`;
-// v: the course_volunteers row. o: { link, dates (the receipt: every date this sign-up asked for) }.
+// v: the course_volunteers row. o: { link, dates (the receipt: every date this sign-up asked for), consent (what they agreed
+// to online, worker/volunteer-consent.js; null when added by hand) }.
 // "Dear Sarah": the first name from the form, else the first word of the name, else "volunteer" (owner, 17 Dec 2026).
 export const firstName = (v) => clip(v.first_name, 80) || String(v.name || '').trim().split(/\s+/)[0] || 'volunteer';
 
-export function composeVolunteer(v, kind, { link = '', dates = [] } = {}) {
+export function composeVolunteer(v, kind, { link = '', dates = [], consent = null } = {}) {
   const title = v.course_title, when = v.course_date ? longDate(v.course_date) : '';
   const first = firstName(v);
   const dear = `Dear ${first},\n\n`;
-  const wrap = (subject, eyebrow, heading, html, text) => ({ subject, html: branded({ subject, eyebrow, title: heading, name: first, html, why: WHY, contact: 'Questions' }), text: `${dear}${text}\n\n${SIGN}` });
+  const wrap = (subject, eyebrow, heading, html, text, after = { html: '', text: '' }) => ({ subject, html: branded({ subject, eyebrow, title: heading, name: first, html, why: WHY, contact: 'Questions', after: after.html }), text: `${dear}${text}\n\n${SIGN}${after.text}` });
   if (kind === 'received') {
+    const terms = termsLine(consent, true);
     const list = dates.length ? dates : [{ course_title: title, course_date: v.course_date, venue: v.venue }];
     const lines = list.map((x) => `${x.course_title}, ${longDate(x.course_date)}${x.venue ? `, ${x.venue}` : ''}`);
     const html = `<div style="${P}">Thank you for offering to volunteer as a scanning model. We have your request for:</div>
 ${cardBox(lines.map((l, i) => [list.length === 1 ? 'Course date' : `Date ${i + 1}`, `<b>${esc(l)}</b>`]))}
 <div style="${P}"><b style="color:#0F1E33;">Your place is not confirmed yet.</b> Each course needs a set number of volunteers, so the course team will email you to confirm your place, or to offer you the reserve list, before the day.</div>
 <div style="${P}">On the day, delegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.</div>
+${terms.html}
 <div style="margin:0 0 28px 0;">If your plans change, just reply to this email.</div>`;
-    const text = `Thank you for offering to volunteer as a scanning model. We have your request for:\n\n${lines.join('\n')}\n\nYour place is not confirmed yet. Each course needs a set number of volunteers, so the course team will email you to confirm your place, or to offer you the reserve list, before the day.\n\nOn the day, delegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.\n\nIf your plans change, just reply to this email.`;
-    return wrap('We have your volunteer request', 'Volunteer request received', 'Thank you for volunteering', html, text);
+    const text = `Thank you for offering to volunteer as a scanning model. We have your request for:\n\n${lines.join('\n')}\n\nYour place is not confirmed yet. Each course needs a set number of volunteers, so the course team will email you to confirm your place, or to offer you the reserve list, before the day.\n\nOn the day, delegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.\n\n${terms.text}\n\nIf your plans change, just reply to this email.`;
+    return wrap('We have your volunteer request', 'Volunteer request received', 'Thank you for volunteering', html, text, termsInFull(consent));
   }
   if (kind === 'confirm') {
     const i = courseInfo(v.course_slug, v.course_date);
     if (!i) return null;
+    const terms = termsLine(consent);
     const wear = 'A two-piece outfit, such as loose trousers or shorts and a vest top or T-shirt.';
     const html = `<div style="margin:0 0 26px 0;">Thank you for volunteering. Your place as a scanning model is confirmed. You will also get the chance to try scanning yourself.</div>
 ${cardBox([['Date', `<b>${esc(when)}</b><br>${esc(arrival(i))}`], ['Venue', `<b>${esc(i.venue)}</b><br>${esc(i.address)}`], ['What to wear', esc(wear)]])}
 <div style="${P}">Lunch and refreshments are provided. ${v.needs ? `You told us about your dietary or access requirements: <b style="color:#0F1E33;">${esc(v.needs)}</b>. If anything has changed, reply to this email.` : 'If you have any dietary or access requirements, just reply to this email.'}</div>
 <div style="${P}">Delegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis: if faculty notice something unexpected, they tell you privately and advise you to see your GP.</div>
+${terms.html}
 <div style="${P}">After the course we email you a short feedback form. When you send it, your ${CERT_TITLE} arrives by email.</div>
 <div style="margin:0 0 28px 0;">If you can no longer come, please reply as soon as you can, so we can offer your place to someone on the reserve list.</div>`;
-    const text = `Thank you for volunteering. Your place as a scanning model is confirmed. You will also get the chance to try scanning yourself.\n\n${title}\n${when}\n${arrival(i)}\n${i.venue}, ${i.address}\n\nWhat to wear: ${wear}\n\nLunch and refreshments are provided. ${v.needs ? `You told us about your dietary or access requirements: ${v.needs}. If anything has changed, reply to this email.` : 'If you have any dietary or access requirements, just reply to this email.'}\n\nDelegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.\n\nAfter the course we email you a short feedback form. When you send it, your ${CERT_TITLE} arrives by email.\n\nIf you can no longer come, please reply as soon as you can, so we can offer your place to someone on the reserve list.`;
+    const text = `Thank you for volunteering. Your place as a scanning model is confirmed. You will also get the chance to try scanning yourself.\n\n${title}\n${when}\n${arrival(i)}\n${i.venue}, ${i.address}\n\nWhat to wear: ${wear}\n\nLunch and refreshments are provided. ${v.needs ? `You told us about your dietary or access requirements: ${v.needs}. If anything has changed, reply to this email.` : 'If you have any dietary or access requirements, just reply to this email.'}\n\nDelegates scan your abdomen, chest and neck, and your legs for one session, under direct supervision from our faculty. Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time. Course scans are for teaching, not diagnosis.\n\n${terms.text}\n\nAfter the course we email you a short feedback form. When you send it, your ${CERT_TITLE} arrives by email.\n\nIf you can no longer come, please reply as soon as you can, so we can offer your place to someone on the reserve list.`;
     return wrap(`Your volunteer place is confirmed: ${title}, ${longDate(v.course_date, { day: 'numeric', month: 'long' })}`, 'Volunteer place confirmed', title, html, text);
   }
   if (kind === 'reserve') {
@@ -230,7 +236,7 @@ export async function deliverVolunteer(env, mailId, now = Date.now()) {
     if (!v || !SENDABLE[m.kind] || !SENDABLE[m.kind](v.status)) { await set('held', `Not sent: the volunteer is ${v ? v.status : 'not found'}`); return 'held'; }
     if (m.kind === 'confirm') v.needs = await needsOf(env, v.id);
     const dates = m.kind === 'received' && v.signup_id ? ((await env.DB.prepare('SELECT course_title, course_date, venue FROM course_volunteers WHERE signup_id = ? ORDER BY course_date').bind(v.signup_id).all()).results || []) : [];
-    msg = composeVolunteer(v, m.kind, { dates, link: m.kind === 'feedback' || m.kind === 'reminder' ? ORIGIN + (await volunteerFeedbackPath(env, v.id)) : '' });
+    msg = composeVolunteer(v, m.kind, { dates, consent: m.kind === 'received' || m.kind === 'confirm' ? await consentFor(env, v.email) : null, link: m.kind === 'feedback' || m.kind === 'reminder' ? ORIGIN + (await volunteerFeedbackPath(env, v.id)) : '' });
     if (!msg) { await set('held', 'The course date is not on the website'); return 'held'; }
     if (m.kind === 'certificate') attachments = [{ content: b64(volunteerCertificatePdf(v)), mime_type: 'application/pdf', name: pdfName(v) }];
   } catch (e) {
@@ -255,6 +261,7 @@ export async function volunteerSweep(env, now = Date.now()) {
   const today = londonNow(now).day, since = addDays(today, -14);
   // Dietary and access requirements go 31 days after the course, as delegates' do (courseMailSweep).
   await env.DB.prepare("DELETE FROM course_volunteer_details WHERE volunteer_id IN (SELECT id FROM course_volunteers WHERE course_date != '' AND course_date < ?)").bind(addDays(today, -30)).run();
+  await sweepConsents(env, today);
   const { results: dates = [] } = await env.DB.prepare("SELECT DISTINCT course_slug, course_date FROM course_volunteers WHERE status = 'confirmed' AND course_date BETWEEN ? AND ?").bind(since, today).all();
   for (const c of dates) {
     if (!finished(c.course_slug, c.course_date, now)) continue;
@@ -416,6 +423,7 @@ export async function courseVolunteersHtml(env, now = Date.now()) {
   const { results: ms = [] } = await env.DB.prepare('SELECT * FROM course_volunteer_mail WHERE volunteer_id IN (SELECT id FROM course_volunteers WHERE course_date >= ?)').bind(addDays(today, -60)).all();
   const { results: fs = [] } = await env.DB.prepare('SELECT f.*, v.name, v.email, v.phone FROM course_volunteer_feedback f JOIN course_volunteers v ON v.id = f.volunteer_id ORDER BY f.id DESC LIMIT 200').all();
   const { results: ps = [] } = await env.DB.prepare('SELECT * FROM course_volunteer_places').all();
+  const agreed = (await consentLists(env)).email;
   // Dates to show: every date on the website still to run, and any date with volunteers in the last 60 days.
   const dates = new Map();
   for (const c of SITE.courses || []) for (const d of c.dates || []) if (d.date >= today) dates.set(`${c.slug}@${d.date}`, { slug: c.slug, date: d.date, title: c.title });
@@ -433,7 +441,7 @@ export async function courseVolunteersHtml(env, now = Date.now()) {
     const places = (ps.find((p) => p.course_slug === c.slug && p.course_date === c.date) || {}).places ?? DEFAULT_PLACES;
     const n = (s) => here.filter((v) => v.status === s).length;
     const short = shortfall(n('confirmed'), places), over = n('confirmed') - places;
-    const rows = here.map((v) => `<tr><td><b>${esc(v.name)}</b><br><a class="text-link" href="mailto:${esc(v.email)}">${esc(v.email)}</a>${v.phone ? `<br>${esc(v.phone)}` : ''}</td><td>${v.role ? `${esc(v.role)}<br>` : ''}<span class="muted">Asked ${esc(String(v.created_at).slice(0, 10))}${v.source === 'manual' ? ', added by the team' : ''}</span>${v.cert_code ? `<br><a class="text-link" href="/elearning/certificate/${esc(v.cert_code)}/">${esc(v.cert_code)}</a>` : ''}</td>
+    const rows = here.map((v) => `<tr><td><b>${esc(v.name)}</b><br><a class="text-link" href="mailto:${esc(v.email)}">${esc(v.email)}</a>${v.phone ? `<br>${esc(v.phone)}` : ''}</td><td>${v.role ? `${esc(v.role)}<br>` : ''}<span class="muted">Asked ${esc(String(v.created_at).slice(0, 10))}${v.source === 'manual' ? ', added by the team' : ''}<br>${esc(consentLabel(agreed.get(v.email)))}</span>${v.cert_code ? `<br><a class="text-link" href="/elearning/certificate/${esc(v.cert_code)}/">${esc(v.cert_code)}</a>` : ''}</td>
       <td><form method="post"><input type="hidden" name="action" value="vol_status"><input type="hidden" name="id" value="${v.id}"><select name="status" aria-label="Status of ${esc(v.name)}">${opts(STATUSES, v.status)}</select> <button class="btn btn-ghost small" type="submit">Save</button></form></td>
       <td>${Object.keys(KINDS).map((k) => mail(v, k)).join('')}</td>
       <td><form method="post"><input type="hidden" name="action" value="vol_update"><input type="hidden" name="id" value="${v.id}"><label>Dietary or access<input name="needs" maxlength="500" value="${esc(v.needs)}" aria-label="Dietary or access requirements of ${esc(v.name)}"></label><label>To know in advance<textarea name="notes" maxlength="1000" rows="2" aria-label="What ${esc(v.name)} would like us to know in advance">${esc(v.notes)}</textarea></label> <button class="btn btn-ghost small" type="submit">Save</button></form></td></tr>`).join('');

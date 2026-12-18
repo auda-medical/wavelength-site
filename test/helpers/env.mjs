@@ -31,7 +31,7 @@ class D1 {
   prepare(sql) { return new Stmt(this.db, sql); }
   async batch(stmts) {
     this.db.exec('BEGIN');
-    try { const out = stmts.map((s) => s._sync()); this.db.exec('COMMIT'); return out.map((r) => ({ meta: { changes: Number(r.changes) } })); }
+    try { const out = stmts.map((s) => s._sync()); this.db.exec('COMMIT'); return out.map((r) => ({ meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } })); }
     catch (e) { this.db.exec('ROLLBACK'); throw e; }
   }
   async exec(sql) { this.db.exec(sql); }

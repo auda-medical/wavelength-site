@@ -207,6 +207,10 @@
   // Show form errors passed back in the address (?error=1)
   if (/[?&]error=(1|phone)/.test(location.search)) document.querySelectorAll('[data-show-on="error"]').forEach(function (el) { el.hidden = false; });
 
+  // The volunteer form also says when the terms were not agreed, or the sign-up was not saved (?error=terms, ?error=save).
+  var errKind = (location.search.match(/[?&]error=(terms|save)(?:&|$)/) || [])[1];
+  if (errKind) document.querySelectorAll('[data-show-on="error-' + errKind + '"]').forEach(function (el) { el.hidden = false; });
+
   // Newsletter: Zoho replies with JSON, so post into a hidden frame and move on to our thank-you page
   document.querySelectorAll('form[data-zoho]').forEach(function (form) {
     var frame = document.querySelector('iframe[name="' + form.getAttribute('target') + '"]');

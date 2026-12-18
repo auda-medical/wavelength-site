@@ -28,6 +28,7 @@ import { serveMedia } from './media.js';
 import { handleStripe } from './bookings.js';
 import { courseFeedbackRoute, courseCertificateRoute, courseMailSweep } from './course-delegates.js';
 import { courseKey, recordSignup, deliverVolunteer, volunteerSweep, volunteerFeedbackRoute, volunteerCertificateRoute, courseVolunteersHtml, volunteerAdminPost, volunteersReady, deleteSignupStmts } from './course-volunteers.js';
+import { consentProblem, consentStmt, consentLists, consentLabel } from './volunteer-consent.js';
 import { deliver as deliverNotices } from './notify.js';
 import { businessRoute } from './business.js';
 import { confirmListingPage, confirmListingPost } from './verification/directory-review.js';
@@ -143,6 +144,7 @@ const clip = (v, n) => String(v || '').trim().slice(0, n);
 // A sign-up from /volunteer/. Course dates come as "slug@YYYY-MM-DD" (since 17 December 2026): each becomes a request
 // for the team to confirm (worker/course-volunteers.js), and the dates column keeps their readable names as before.
 // Anything else ticked ("Any date", or a date from a form cached before then) is kept as text.
+// Returns '' when saved, else why not, for the form's message: '1' (a required field), 'terms' or 'save'.
 async function saveVolunteer(env, form, ctx) {
   const picked = form.getAll('dates').map((x) => clip(x, 120)).filter(Boolean).slice(0, 20);
   const keys = [], other = [];
@@ -163,19 +165,26 @@ async function saveVolunteer(env, form, ctx) {
     future: form.get('future_contact') ? 1 : 0,
     news: form.get('newsletter') ? 1 : 0,
   };
-  const ok = d.first && d.last && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) && (d.phone.match(/\d/g) || []).length >= 7 && form.get('confirm_age') && form.get('confirm_scan') && form.get('confirm_findings') && form.get('confirm_privacy');
-  if (!ok) return false;
-  const r = await env.DB.prepare('INSERT INTO volunteers (first_name,last_name,email,phone,status,organisation,year,dates,notes,future_contact,newsletter) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(d.first, d.last, d.email, d.phone, d.status, d.org, d.year, d.dates, d.notes, d.future, d.news).run();
+  const ok = d.first && d.last && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email) && (d.phone.match(/\d/g) || []).length >= 7;
+  const problem = ok ? consentProblem(form) : '1';
+  if (problem) return problem;
+  // The sign-up and the record of what was agreed (migration 0024) are saved together or not at all.
+  const signup = env.DB.prepare('INSERT INTO volunteers (first_name,last_name,email,phone,status,organisation,year,dates,notes,future_contact,newsletter) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(d.first, d.last, d.email, d.phone, d.status, d.org, d.year, d.dates, d.notes, d.future, d.news);
+  let signupId;
+  try {
+    const [r] = await env.DB.batch([signup, consentStmt(env, form, d.email, keys.map((k) => k.date).sort().pop())]);
+    signupId = r.meta.last_row_id;
+  } catch (e) { console.error('volunteer sign-up not saved', e && e.message); return 'save'; }
   // The sign-up is saved first: a problem with the course requests or the emails never loses it.
   try {
-    const out = await recordSignup(env, r.meta.last_row_id, d, keys);
+    const out = await recordSignup(env, signupId, d, keys);
     const later = Promise.all([deliverNotices(env, out.notices), ...out.mail.map((id) => deliverVolunteer(env, id))]).catch((e) => console.warn('volunteer emails', e && e.message));
     if (ctx && ctx.waitUntil) ctx.waitUntil(later);
   } catch (e) { console.warn('volunteer course request', e && e.message); }
   // Optional newsletter: Zoho sends its own confirmation email before adding them.
   if (d.news) await zohoSubscribe(env, { email: d.email, first: d.first, source: 'Volunteer sign-up' });
-  return true;
+  return '';
 }
 
 // Every console page: the static shell at /admin/ with the console navigation and the page's own HTML. With a
@@ -200,8 +209,9 @@ function helpers(env, req, acc, csrf) {
 
 async function volunteersHtml(env) {
   const { results = [] } = await env.DB.prepare('SELECT * FROM volunteers ORDER BY created_at DESC').all();
+  const agreed = await consentLists(env);
   const rows = results.map((r) => `<tr${r.contacted ? ' class="done"' : ''}>
-    <td>${esc(r.created_at.slice(0, 10))}</td>
+    <td>${esc(r.created_at.slice(0, 10))}<br><span class="muted">${esc(consentLabel(agreed.signup.get(r.id)))}</span></td>
     <td><b>${esc(r.first_name)} ${esc(r.last_name)}</b><br><a class="text-link" href="mailto:${esc(r.email)}">${esc(r.email)}</a>${r.phone ? `<br>${esc(r.phone)}` : ''}</td>
     <td>${esc(r.status)}${r.organisation ? `<br>${esc(r.organisation)}` : ''}${r.year ? `<br>${esc(r.year)}` : ''}</td>
     <td>${esc(r.dates) || '<span class="muted">Not given</span>'}</td>
@@ -209,7 +219,7 @@ async function volunteersHtml(env) {
     <td>${r.future_contact ? 'Yes' : 'No'}</td>
     <td class="actions">
       <form method="post"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="action" value="contacted"><button class="btn btn-ghost small" type="submit">${r.contacted ? 'Mark not contacted' : 'Mark contacted'}</button></form>
-      <form method="post" onsubmit="return confirm(this.dataset.confirm)" data-confirm="Delete ${esc(r.first_name)} ${esc(r.last_name)} permanently?"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="action" value="delete"><button class="btn btn-ghost small danger" type="submit">Delete</button></form>
+      <form method="post" onsubmit="return confirm(this.dataset.confirm)" data-confirm="Delete ${esc(r.first_name)} ${esc(r.last_name)} permanently?${agreed.signup.has(r.id) ? ' The record of the terms they agreed to is kept for three years after the course.' : ''}"><input type="hidden" name="id" value="${r.id}"><input type="hidden" name="action" value="delete"><button class="btn btn-ghost small danger" type="submit">Delete</button></form>
     </td></tr>`).join('');
   return `<h2 class="display" style="font-size:34px;margin:0 0 8px">Volunteers</h2>` + (await courseVolunteersHtml(env)) + (results.length
     ? `<p class="admin-summary">${results.length} volunteer${results.length === 1 ? '' : 's'}, ${results.filter((r) => !r.contacted).length} not yet contacted. <a class="text-link" href="/admin/volunteers/export.csv">Download as spreadsheet (CSV)</a></p>
@@ -603,8 +613,8 @@ export default {
     if (!(await session(env, req, 'v'))) return redirect('/volunteer/login/');
 
     if (p === '/volunteer/' && req.method === 'POST') {
-      const saved = await saveVolunteer(env, await req.formData(), ctx);
-      return redirect(saved ? '/volunteer/thanks/' : '/volunteer/?error=1');
+      const problem = await saveVolunteer(env, await req.formData(), ctx);
+      return redirect(problem ? `/volunteer/?error=${problem}` : '/volunteer/thanks/');
     }
     if (p === '/volunteer/' || p === '/volunteer/thanks/') return asset(env, req, p);
     return redirect('/volunteer/');

@@ -1,0 +1,76 @@
+{
+  "note": "The one source of the Volunteer terms and of the sign-up tick boxes: build.js (the pages), worker/volunteer-consent.js (the consent record and the emails). Change any wording here only with a new version (the date of the change): each sign-up records the version and statements it agreed to.",
+  "version": "2026-12-18",
+  "path": "/volunteer-terms/",
+  "required": [
+    "confirm_age",
+    "confirm_scan",
+    "confirm_findings",
+    "confirm_terms",
+    "confirm_privacy"
+  ],
+  "statements": {
+    "confirm_age": "I am aged 18 or over.",
+    "confirm_scan": "I agree to be scanned by course delegates under faculty supervision, including my abdomen, chest, neck and legs, as described above, and I understand I may take a break or stop at any time.",
+    "confirm_findings": "I understand course scans are for teaching, not diagnosis. If faculty notice something unexpected, I agree that they tell me privately and keep a short private note of what they advised.",
+    "confirm_terms": "I have read and agree to the Volunteer terms.",
+    "confirm_privacy": "Wavelength may store my details to arrange volunteer sessions, as set out in the privacy notice.",
+    "future_contact": "Contact me about future volunteer sessions. (Optional)",
+    "newsletter": "Send me the weekly Wavelength Pearl: free ultrasound tips and course dates. I confirm by email and can unsubscribe at any time. (Optional)"
+  },
+  "intro": "These terms apply when you volunteer as a scanning model on a Wavelength course. Wavelength is a trading name of Auda Medical Ltd, registered in England and Wales, company number 08487817, registered office 99 Erickson Gardens, Bromley BR2 9FZ.",
+  "clauses": [
+    [
+      "Volunteering is your choice.",
+      "You take part voluntarily and without payment. Lunch, refreshments and the chance to learn are a thank you, not wages. Nothing in these terms makes you an employee or worker of Auda Medical Ltd. You may withdraw at any time, before or during the day, without giving a reason."
+    ],
+    [
+      "Who can volunteer.",
+      "You must be aged 18 or over and able to decide for yourself to take part. Please do not volunteer if you are unwell on the day, are or may be pregnant, have a wound, infection or rash on an area to be scanned, or know you react to ultrasound gel. If you are unsure, ask us first. You do not need to tell us your medical history."
+    ],
+    [
+      "What you agree to.",
+      "You agree to be scanned by course delegates who are learning, under the supervision of our faculty. The scans cover your abdomen, chest, neck and legs. You uncover the area being scanned, and towels and sheets cover the rest. You may ask for a chaperone, take a break, decline any scan or stop at any time, and everyone must respect that straight away."
+    ],
+    [
+      "Possible discomfort.",
+      "Diagnostic ultrasound uses sound waves, not X-rays. You may feel pressure from the probe, cold or sticky gel, or stiffness from lying still. Tell faculty straight away if anything hurts or feels wrong."
+    ],
+    [
+      "Teaching, not diagnosis.",
+      "The scans are not a medical examination, a check-up or a screening test. Delegates are learning, so a scan may miss something or look abnormal when it is not. Do not rely on it for reassurance, and do not delay seeing a doctor because of it. If faculty notice something that may need checking, they tell you privately and advise you to see your GP. We keep a short private note of what we advised, and you may ask for a copy. By volunteering, you accept that you may be told something unexpected, and you agree to us keeping that note."
+    ],
+    [
+      "Trying the probe.",
+      "If you try scanning, you do so under faculty guidance and only on someone who has agreed to it. It is an introduction, not training to scan, and it gives you no qualification."
+    ],
+    [
+      "Respect and confidentiality.",
+      "Please treat delegates, faculty and other volunteers with respect, follow safety instructions, and keep private anything you learn about another person's body or health. We may ask anyone who behaves unsafely or inappropriately to leave."
+    ],
+    [
+      "Photographs and images.",
+      "We do not photograph or film you, or keep scan images that identify you, without your separate written agreement. Please do not photograph or film others without theirs."
+    ],
+    [
+      "Your belongings.",
+      "Please leave valuables at home. We are not responsible for loss of, or damage to, your belongings unless we caused it by our negligence or breach of duty."
+    ],
+    [
+      "Our responsibility to you.",
+      "We take reasonable care to keep you safe. Nothing in these terms limits or excludes our liability for death or personal injury caused by our negligence, for fraud, or for anything else the law does not allow us to limit. Other than that, we are not responsible for loss that was not a foreseeable result of something we did wrong, or for your travel costs if a date changes or is cancelled."
+    ],
+    [
+      "Your information.",
+      "We use your details as set out in our privacy notice."
+    ],
+    [
+      "Problems or complaints.",
+      "Tell any member of faculty on the day, or email bookings@thewavelength.co.uk. The Course Director reads every concern."
+    ],
+    [
+      "Law.",
+      "The law of England and Wales applies."
+    ]
+  ]
+}

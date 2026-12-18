@@ -10,6 +10,8 @@ import { hashPassword } from '../worker/app-util.js';
 import { MONITOR_CRON } from '../worker/cron.js';
 import { courseMailSweep, comingHtml, feedbackPath } from '../worker/course-delegates.js';
 import { volunteerSweep, volunteerFeedbackPath, volunteerFeedbackRoute, volunteerAdminPost, courseVolunteersHtml, readVolunteerFeedback, composeVolunteer, courseKey, arrival, shortfall, firstName, DEFAULT_PLACES, CERT_TITLE } from '../worker/course-volunteers.js';
+import { TERMS_VERSION, TERMS_URL } from '../worker/volunteer-consent.js';
+import TERMS from '../worker/volunteer-terms.json';
 import { render } from '../worker/notify.js';
 import SITE from '../worker/site-data.json'; // the Worker's own copy (test/helpers/loader.mjs)
 
@@ -51,7 +53,7 @@ async function setup({ status = () => 200, skip = [] } = {}) {
   t.login = async (at, username, password) => (await t.go(at, { form: { username, password } })).headers.get('Set-Cookie').split(';')[0];
   return t;
 }
-const SIGNUP = { first_name: 'Vera', last_name: 'Volunteer', email: 'Vera@Example.com', phone: '07700 900111', notes: 'Can stay late', confirm_age: 'yes', confirm_scan: 'yes', confirm_findings: 'yes', confirm_privacy: 'yes' };
+const SIGNUP = { first_name: 'Vera', last_name: 'Volunteer', email: 'Vera@Example.com', phone: '07700 900111', notes: 'Can stay late', confirm_age: 'yes', confirm_scan: 'yes', confirm_findings: 'yes', confirm_terms: TERMS.version, confirm_privacy: 'yes' };
 const signUp = async (t, extra = {}) => {
   const cookie = await t.login('/volunteer/login/', 'volunteer', VOL_PW);
   return t.go('/volunteer/', { cookie, form: { ...SIGNUP, ...extra } });
@@ -446,6 +448,7 @@ test('the form needs a best contact number and all four ticks, on the page and i
     const page = readFileSync(built, 'utf8');
     assert.match(page, /<label>Best contact number<input name="phone" type="tel" autocomplete="tel" required maxlength="40"><\/label>/);
     for (const n of ['confirm_age', 'confirm_scan', 'confirm_findings', 'confirm_privacy']) assert.match(page, new RegExp(`name="${n}" value="yes" required`), n);
+    assert.match(page, new RegExp(`name="confirm_terms" value="${TERMS.version}" required`));
     assert.doesNotMatch(page, /name="status"|name="organisation"|name="year"/);
     assert.match(page, /<textarea class="short" name="needs" rows="2" maxlength="500" placeholder="For example vegetarian, halal, a food allergy, or step-free access\."><\/textarea>/);
     assert.match(page, /What volunteering involves/);
@@ -453,7 +456,8 @@ test('the form needs a best contact number and all four ticks, on the page and i
     assert.doesNotMatch(page, /In total|across the day|4 hours/, 'no total time');
     assert.ok(page.indexOf('What you get') > 0 && page.indexOf('What you get') < page.indexOf('What volunteering involves'), 'the benefits come first');
     for (const x of ['<b>Try scanning yourself.</b> Our faculty give you the chance to pick up the probe and scan, with guidance.', '<b>Learn as you go.</b> See ultrasound anatomy live on screen, and watch how emergency clinicians use point-of-care ultrasound.', '<b>A Certificate of Attendance (Volunteer)</b>, useful for your portfolio or applications.', '<b>Lunch and refreshments</b> included.']) assert.ok(page.includes(`<span>${x}</span>`), x);
-    assert.equal(page.slice(page.indexOf('What volunteering involves'), page.indexOf('Teaching, not diagnosis')).split('<li>').length - 1, 3);
+    assert.equal(page.slice(page.indexOf('What volunteering involves'), page.indexOf('Teaching, not diagnosis')).split('<li>').length - 1, 4);
+    assert.match(page, /<span>Please do not volunteer if you are unwell on the day, are or may be pregnant, have a wound, infection or rash on an area to be scanned, or know you react to ultrasound gel\.<\/span>/);
     assert.doesNotMatch(page, /You watch expert scanning|Lunch and refreshments are included/);
     assert.match(page, /<label>Anything you would like us to know in advance \(optional\)<textarea name="notes" maxlength="1000" placeholder="For example, travel limits, times you cannot make, or if you would like a chaperone\. Please do not include medical details\.">/);
     assert.doesNotMatch(page, /rather not have scanned/);
@@ -485,12 +489,20 @@ test('the emails say nothing they should not, and the receipt reads well for one
   assert.equal(composeVolunteer(v, 'feedback'), null, 'no link, no email');
 });
 
-test('before migration 0023 a sign-up still saves and alerts the owner, and nothing else breaks', async () => {
-  const t = await setup({ skip: ['0023_course_volunteers.sql'] });
+test('before migration 0024 a sign-up is refused with a message, never saved without its consent; nothing else breaks', async () => {
+  const t = await setup({ skip: ['0024_volunteer_consents.sql'] });
   const r = await signUp(t, { dates: [KEY, 'Any date: contact me when dates are set'] });
-  assert.equal(r.headers.get('Location'), '/volunteer/thanks/');
-  assert.equal((await one(t.env, 'SELECT dates FROM volunteers')).dates, 'Volunteer Test Course, Monday 4 March 2030; Any date: contact me when dates are set');
-  assert.match(t.owner[0].htmlbody, /until migration 0023 is applied/);
+  assert.equal(r.headers.get('Location'), '/volunteer/?error=save');
+  for (const table of ['volunteers', 'course_volunteers']) assert.equal((await one(t.env, `SELECT COUNT(*) AS n FROM ${table}`)).n, 0, table);
+  assert.equal(t.out.length + t.owner.length, 0, 'no emails');
+  assert.match(await act(t, { action: 'vol_add', course: KEY, name: 'Hand Added', email: 'hand@example.com', status: 'confirmed', notify: 'yes' }, DAY - 10 * 24 * HOUR), /Confirmation email sent/);
+  assert.match(await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR), /Terms not agreed online/);
+  assert.deepEqual(await volunteerSweep(t.env, DAY - 10 * 24 * HOUR), { sent: 0 });
+});
+
+test('before migration 0023 the console, the sweep and the old sign-ups still work', async () => {
+  const t = await setup({ skip: ['0023_course_volunteers.sql'] });
+  await t.env.DB.prepare("INSERT INTO volunteers (first_name, last_name, email) VALUES ('Vera', 'Volunteer', 'vera@example.com')").run();
   assert.deepEqual(await volunteerSweep(t.env), { sent: 0 });
   assert.match(await courseVolunteersHtml(t.env), /migration 0023/);
   assert.match(await volunteerAdminPost(t.env, form({ action: 'vol_places', course: KEY, places: '2' })), /migration 0023/);
@@ -500,6 +512,145 @@ test('before migration 0023 a sign-up still saves and alerts the owner, and noth
   await t.go('/admin/volunteers/', { cookie, form: { action: 'delete', id: '1' } });
   assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM volunteers')).n, 0);
   assert.equal((await t.go('/volunteer-feedback/1-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/')).status, 503);
+});
+
+const REQUIRED = ['confirm_age', 'confirm_scan', 'confirm_findings', 'confirm_terms', 'confirm_privacy'];
+test('each sign-up is saved with the terms version and the exact statements ticked, in the Worker\'s own words', async () => {
+  const t = await setup();
+  await signUp(t, { dates: [KEY2, KEY], newsletter: '', future_contact: 'yes', statements: 'Forged', confirm_age: 'I am 12', terms_version: '1999-01-01' });
+  const c = await one(t.env, 'SELECT * FROM volunteer_consents');
+  assert.equal(c.signup_id, (await one(t.env, 'SELECT id FROM volunteers')).id);
+  assert.deepEqual([c.email, c.terms_version, c.course_date], ['vera@example.com', TERMS_VERSION, '2030-04-01'], 'the last date chosen');
+  assert.match(c.agreed_at, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  assert.deepEqual(JSON.parse(c.statements), [...REQUIRED, 'future_contact'].map((name) => ({ name, text: TERMS.statements[name] })));
+  // The same volunteer again, with no date: a second record of its own.
+  await signUp(t, { dates: 'Any date: contact me when dates are set' });
+  assert.deepEqual((await t.env.DB.prepare('SELECT signup_id, course_date FROM volunteer_consents ORDER BY id').all()).results, [{ signup_id: 1, course_date: '2030-04-01' }, { signup_id: 2, course_date: '' }]);
+});
+
+test('every required box is enforced; a form opened before the terms (or an older version) is refused and says so', async () => {
+  const t = await setup();
+  for (const n of REQUIRED) assert.equal((await signUp(t, { dates: KEY, [n]: '' })).headers.get('Location'), `/volunteer/?error=${n === 'confirm_terms' ? 'terms' : '1'}`, n);
+  const cookie = await t.login('/volunteer/login/', 'volunteer', VOL_PW);
+  const { confirm_terms, ...old } = SIGNUP; // the page as it was before this release
+  assert.equal((await t.go('/volunteer/', { cookie, form: { ...old, dates: KEY } })).headers.get('Location'), '/volunteer/?error=terms');
+  assert.equal((await signUp(t, { dates: KEY, confirm_terms: '2026-01-01' })).headers.get('Location'), '/volunteer/?error=terms');
+  for (const table of ['volunteers', 'course_volunteers', 'volunteer_consents']) assert.equal((await one(t.env, `SELECT COUNT(*) AS n FROM ${table}`)).n, 0, table);
+  assert.equal(t.out.length + t.owner.length, 0);
+});
+
+test('if the consent cannot be saved, the sign-up is not saved either', async () => {
+  const t = await setup();
+  await t.env.DB.exec("CREATE TRIGGER no_consent BEFORE INSERT ON volunteer_consents BEGIN SELECT RAISE(ABORT, 'no'); END");
+  assert.equal((await signUp(t, { dates: KEY })).headers.get('Location'), '/volunteer/?error=save');
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM volunteers')).n, 0);
+});
+
+test('the receipt carries the terms in full; the confirmation links to them, or asks a hand-added volunteer to read them', async () => {
+  const t = await setup();
+  await signUp(t, { dates: KEY });
+  const r = t.out[0], esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  assert.ok(r.htmlbody.includes(`href="${TERMS_URL}"`) && r.textbody.includes(TERMS_URL));
+  assert.match(r.textbody, /When you signed up, you agreed to our Volunteer terms \(version 18 December 2026\)/);
+  for (const x of [TERMS.intro, ...TERMS.clauses.flat()]) { assert.ok(r.htmlbody.includes(esc(x)), x.slice(0, 40)); assert.ok(r.textbody.includes(x), x.slice(0, 40)); }
+  assert.ok(r.textbody.indexOf('Kind regards') < r.textbody.indexOf(TERMS.intro), 'after the signature');
+  const now = DAY - 10 * 24 * HOUR;
+  await act(t, { action: 'vol_status', id: '1', status: 'confirmed' }, now);
+  const c = t.out[1];
+  assert.match(c.textbody, /you agreed to our Volunteer terms \(version 18 December 2026\): https:\/\/thewavelength\.co\.uk\/volunteer-terms\//);
+  assert.ok(c.htmlbody.includes(`href="${TERMS_URL}"`));
+  assert.ok(!c.textbody.includes(TERMS.intro), 'the confirmation links only');
+  await act(t, { action: 'vol_add', course: KEY, name: 'Hand Added', email: 'hand@example.com', status: 'confirmed', notify: 'yes' }, now);
+  const h = t.out[2];
+  assert.ok(h.textbody.includes(`Please read our Volunteer terms before the day: ${TERMS_URL}`));
+  assert.match(h.htmlbody, /Please read our Volunteer terms before the day: <a href="https:\/\/thewavelength\.co\.uk\/volunteer-terms\/"/);
+  assert.doesNotMatch(h.htmlbody + h.textbody, /you agreed to our/);
+  // The console says which is which.
+  const html = await courseVolunteersHtml(t.env, now);
+  assert.equal(html.split(/Terms agreed: 2026-12-18, \d{1,2} \w+ \d{4}/).length - 1, 1);
+  assert.equal(html.split('Terms not agreed online').length - 1, 1);
+  const cookie = await t.login('/admin/login/', 'wavelength', ADMIN_PW);
+  assert.equal((await (await t.go('/admin/volunteers/', { cookie })).text()).split('Terms agreed: 2026-12-18').length - 1, 2, 'and in All sign-ups');
+});
+
+test('a volunteer from before the terms: not agreed, until they sign up again', async () => {
+  const t = await setup();
+  await t.env.DB.prepare("INSERT INTO course_volunteers (signup_id, course_slug, course_date, course_title, venue, name, first_name, email, source) VALUES (90, ?, '2030-03-04', ?, 'Test Hospital', 'Vera Volunteer', 'Vera', 'vera@example.com', 'form')").bind(C.slug, C.title).run();
+  assert.match(await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR), /Terms not agreed online/);
+  await signUp(t, { dates: KEY });
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM course_volunteers')).n, 1, 'the place they already had');
+  assert.match(await courseVolunteersHtml(t.env, DAY - 10 * 24 * HOUR), /Terms agreed: 2026-12-18/);
+  await act(t, { action: 'vol_status', id: '1', status: 'confirmed' }, DAY - 10 * 24 * HOUR);
+  assert.match(t.out.at(-1).textbody, /you agreed to our Volunteer terms/);
+});
+
+test('the consent record outlives a deleted sign-up and goes three years after the course', async () => {
+  const t = await setup();
+  await signUp(t, { dates: KEY });
+  const cookie = await t.login('/admin/login/', 'wavelength', ADMIN_PW);
+  assert.match(await (await t.go('/admin/volunteers/', { cookie })).text(), /permanently\? The record of the terms they agreed to is kept for three years after the course\./);
+  await t.go('/admin/volunteers/', { cookie, form: { action: 'delete', id: '1' } });
+  const n = async () => (await one(t.env, 'SELECT COUNT(*) AS n FROM volunteer_consents')).n;
+  assert.equal(await n(), 1);
+  await volunteerSweep(t.env, Date.parse('2033-03-04T12:00:00Z'));
+  assert.equal(await n(), 1, 'kept on the day three years after');
+  await volunteerSweep(t.env, Date.parse('2033-03-05T12:00:00Z'));
+  assert.equal(await n(), 0);
+  // No date chosen: three years from the sign-up, or from a course they are added to later.
+  await signUp(t, { dates: 'Any date: contact me when dates are set' });
+  await t.env.DB.prepare("UPDATE volunteer_consents SET agreed_at = '2029-01-01 10:00:00'").run();
+  await act(t, { action: 'vol_add', course: KEY, name: 'Vera Volunteer', email: 'vera@example.com', status: 'confirmed', notify: 'no' }, DAY - 10 * 24 * HOUR);
+  await volunteerSweep(t.env, Date.parse('2033-01-01T12:00:00Z'));
+  assert.equal(await n(), 1);
+  await volunteerSweep(t.env, Date.parse('2033-03-05T12:00:00Z'));
+  assert.equal(await n(), 0);
+});
+
+test('migration 0024 is additive and safe to run twice', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../migrations/0024_volunteer_consents.sql', import.meta.url), 'utf8');
+  const t = await setup();
+  await signUp(t, { dates: KEY });
+  await t.env.DB.exec(sql);
+  assert.equal((await one(t.env, 'SELECT COUNT(*) AS n FROM volunteer_consents')).n, 1);
+  assert.doesNotMatch(sql.replace(/--.*$/gm, ''), /\b(DROP|ALTER|DELETE|UPDATE|INSERT)\b/i);
+});
+
+// Wording and version move together: a sign-up's record is only as good as the version it names. After a wording change,
+// set a new version in worker/volunteer-terms.json and put its new fingerprint here.
+test('the terms and tick boxes do not change without a new version', async () => {
+  const { createHash } = await import('node:crypto');
+  const print = createHash('sha256').update(JSON.stringify([TERMS.statements, TERMS.intro, TERMS.clauses])).digest('hex').slice(0, 16);
+  assert.deepEqual([TERMS.version, print], ['2026-12-18', '5f4cbd483e58384f']);
+  assert.deepEqual(TERMS.required, REQUIRED);
+  assert.equal(TERMS.clauses.length, 13);
+});
+
+test('the pages: terms public and unlisted, the form\'s words from the same source, findings never said to go unrecorded', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const at = (p) => new URL(`../dist/${p}`, import.meta.url);
+  if (!existsSync(at('volunteer-terms/index.html'))) return;
+  const plain = (f) => readFileSync(at(f), 'utf8').replace(/<span class="sr">.*?<\/span>/g, '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const terms = readFileSync(at('volunteer-terms/index.html'), 'utf8'), text = plain('volunteer-terms/index.html');
+  assert.match(terms, /<meta name="robots" content="noindex">/);
+  assert.match(text, /Version 18 December 2026\./);
+  assert.ok(text.includes(TERMS.intro));
+  TERMS.clauses.forEach(([h, x], i) => assert.ok(text.includes(`${i + 1}. ${h} ${x}`), h));
+  assert.match(terms, /our <a class="text-link" href="\/privacy\/">privacy notice<\/a>/);
+  assert.match(terms, /<a class="text-link" href="mailto:bookings@thewavelength\.co\.uk">/);
+  assert.doesNotMatch(readFileSync(at('sitemap.xml'), 'utf8') + readFileSync(at('llms.txt'), 'utf8') + readFileSync(at('index.html'), 'utf8'), /volunteer-terms/);
+  const w = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+  assert.ok(!w.assets.run_worker_first.some((p) => p === '/volunteer-terms/' || (p.endsWith('*') && '/volunteer-terms/'.startsWith(p.slice(0, -1)))), 'no login');
+  const page = readFileSync(at('volunteer/index.html'), 'utf8'), form = plain('volunteer/index.html');
+  for (const x of Object.values(TERMS.statements)) assert.ok(form.includes(x), x);
+  assert.match(page, /<a class="text-link" href="\/volunteer-terms\/" target="_blank" rel="noopener">Volunteer terms/);
+  assert.ok(page.indexOf('name="confirm_findings"') < page.indexOf('name="confirm_terms"') && page.indexOf('name="confirm_terms"') < page.indexOf('name="confirm_privacy"'));
+  for (const k of ['error-terms', 'error-save']) assert.ok(page.includes(`data-show-on="${k}" hidden`), k);
+  assert.match(page, /We keep a short private note of what we advised, and you may ask for a copy\./);
+  const privacy = plain('privacy/index.html');
+  assert.match(privacy, /short private note of what they advised, with the explicit consent you give when you sign up\. We keep the note securely, off this website, for three years after the course\./);
+  assert.match(privacy, /we keep a record of the Volunteer terms and the statements you agreed to, with your email address and the date and time/);
+  for (const x of [form, privacy]) assert.doesNotMatch(x, /do not record it/);
 });
 
 test('the Worker runs first for the volunteer feedback form (wrangler.jsonc), as for the delegates\' form', async () => {

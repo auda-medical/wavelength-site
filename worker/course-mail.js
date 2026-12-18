@@ -43,7 +43,7 @@ export const cardBox = (rows) => `<table role="presentation" width="100%" cellpa
 
 // why: the footer line saying why this email came (volunteers did not book a course).
 // contact: the label over bookings@ in the footer (volunteers have no bookings or invoices).
-export function branded({ subject, eyebrow, title, name, html, why = 'You receive this email because you booked a Wavelength course.', contact = 'Bookings and invoices' }) {
+export function branded({ subject, eyebrow, title, name, html, why = 'You receive this email because you booked a Wavelength course.', contact = 'Bookings and invoices', after = '' }) {
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head><body style="margin:0;padding:0;background:#EDEAE3;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EDEAE3" style="background:#EDEAE3;"><tr><td align="center" style="padding:28px 10px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
@@ -60,7 +60,7 @@ ${html}
 <td style="padding:4px 14px 0 0;vertical-align:top;"><a href="${ORIGIN}/" style="text-decoration:none;"><img src="${ORIGIN}/assets/logo-192.png" width="56" height="56" alt="Wavelength" style="display:block;border:0;width:56px;height:56px;border-radius:12px;"></a></td>
 <td style="padding:4px 0 0 14px;vertical-align:top;border-left:2px solid #2A7F8A;"><div style="font-size:15px;font-weight:bold;line-height:20px;color:#0F1E33;">Dr Firas Abou-Auda</div><div style="font-size:13px;line-height:18px;color:#5B6878;">Director, Wavelength</div><div style="font-size:13px;line-height:18px;padding-top:6px;"><a href="${ORIGIN}/" style="${A}">thewavelength.co.uk</a></div></td>
 </tr></table>
-</td></tr>
+${after}</td></tr>
 <tr><td bgcolor="#0F1E33" style="background:#0F1E33;padding:28px 36px;border-radius:0 0 14px 14px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#B9C4D0;">
 <div style="margin:0 0 12px 0;"><span style="color:#7FC4CC;">${esc(contact)}</span><br><a href="mailto:${BOOKINGS}" style="color:#F7F5F0;text-decoration:none;">${BOOKINGS}</a></div>
 <div style="padding-top:14px;border-top:1px solid #24364F;font-size:11px;color:#8796A8;">${esc(why)} Wavelength is a trading name of Auda Medical Ltd. Registered in England and Wales, company number 08487817. Registered office: 99 Erickson Gardens, Bromley BR2 9FZ.</div>
