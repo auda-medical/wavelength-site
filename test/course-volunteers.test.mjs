@@ -449,7 +449,12 @@ test('the form needs a best contact number and all four ticks, on the page and i
     assert.doesNotMatch(page, /name="status"|name="organisation"|name="year"/);
     assert.match(page, /<textarea class="short" name="needs" rows="2" maxlength="500" placeholder="For example vegetarian, halal, a food allergy, or step-free access\."><\/textarea>/);
     assert.match(page, /What volunteering involves/);
-    assert.match(page, /In total, you are scanned for no more than about 4 hours across the day\./);
+    assert.match(page, /usually for about 45 minutes at a time \(between half an hour and an hour\), with breaks in between\.<\/span>/);
+    assert.doesNotMatch(page, /In total|across the day|4 hours/, 'no total time');
+    assert.ok(page.indexOf('What you get') > 0 && page.indexOf('What you get') < page.indexOf('What volunteering involves'), 'the benefits come first');
+    for (const x of ['<b>Try scanning yourself.</b> Our faculty give you the chance to pick up the probe and scan, with guidance.', '<b>Learn as you go.</b> See ultrasound anatomy live on screen, and watch how emergency clinicians use point-of-care ultrasound.', '<b>A Certificate of Attendance (Volunteer)</b>, useful for your portfolio or applications.', '<b>Lunch and refreshments</b> included.']) assert.ok(page.includes(`<span>${x}</span>`), x);
+    assert.equal(page.slice(page.indexOf('What volunteering involves'), page.indexOf('Teaching, not diagnosis')).split('<li>').length - 1, 3);
+    assert.doesNotMatch(page, /You watch expert scanning|Lunch and refreshments are included/);
     assert.match(page, /<label>Anything you would like us to know in advance \(optional\)<textarea name="notes" maxlength="1000" placeholder="For example, travel limits, times you cannot make, or if you would like a chaperone\. Please do not include medical details\.">/);
     assert.doesNotMatch(page, /rather not have scanned/);
     assert.match(page, /name="confirm_scan" value="yes" required><span>I agree to be scanned by course delegates under faculty supervision, including my abdomen, chest, neck and legs, as described above, and I understand I may take a break or stop at any time\.<\/span>/);
@@ -464,6 +469,10 @@ test('the emails describe the day as the volunteer page does', () => {
     assert.match(m.text, /Towels and sheets keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time\./, k);
     assert.doesNotMatch(m.text, /heart and neck|expose your abdomen/, k);
   }
+  const c = composeVolunteer(v, 'confirm');
+  for (const body of [c.html, c.text]) assert.match(body, /Your place as a scanning model is confirmed\. You will also get the chance to try scanning yourself\./);
+  assert.doesNotMatch(composeVolunteer(v, 'received').text, /try scanning yourself/);
+  for (const k of ['received', 'confirm']) assert.doesNotMatch(composeVolunteer(v, k).text, /\d hours|in total/i, k);
   assert.match(composeVolunteer(v, 'confirm').text, /What to wear: A two-piece outfit, such as loose trousers or shorts and a vest top or T-shirt\.\n/);
 });
 

@@ -1831,13 +1831,18 @@ pages['/volunteer/'] = layout({
   body: `${volHero('Volunteer as a scanning model.', 'Help clinicians learn point-of-care ultrasound, and see how emergency scanning works from the other side of the probe. Ideal for medical students and anyone interested in ultrasound.')}
 <section class="section"><div class="wrap split">
   <div>
-    <p class="eyebrow">What volunteering involves</p>
+    <p class="eyebrow">What you get</p>
     <ul class="checklist" style="margin-top:20px">${[
-      'You lie on a couch while delegates take turns to scan you, usually for about 45 minutes at a time (between half an hour and an hour), with breaks in between. In total, you are scanned for no more than about 4 hours across the day.',
+      '<b>Try scanning yourself.</b> Our faculty give you the chance to pick up the probe and scan, with guidance.',
+      '<b>Learn as you go.</b> See ultrasound anatomy live on screen, and watch how emergency clinicians use point-of-care ultrasound.',
+      '<b>A Certificate of Attendance (Volunteer)</b>, useful for your portfolio or applications.',
+      '<b>Lunch and refreshments</b> included.',
+    ].map((x) => `<li>${tick}<span>${x}</span></li>`).join('')}</ul>
+    <p class="eyebrow" style="margin-top:36px">What volunteering involves</p>
+    <ul class="checklist" style="margin-top:20px">${[
+      'You lie on a couch while delegates take turns to scan you, usually for about 45 minutes at a time (between half an hour and an hour), with breaks in between.',
       'The probe needs to touch your skin, with a little gel, so you uncover the area being scanned: mainly your tummy (abdomen), chest and neck, and your legs for one session. Please wear a two-piece outfit, such as loose trousers or shorts and a vest top or T-shirt.',
       'Your dignity is respected throughout. We use towels and sheets to keep you covered apart from the area being scanned, a chaperone is available on request, and you may stop or take a break at any time.',
-      'You watch expert scanning and learn the anatomy on screen as you go.',
-      'Lunch and refreshments are included, and you receive a Certificate of Attendance (Volunteer) after the course.',
     ].map((x) => `<li>${tick}<span>${x}</span></li>`).join('')}</ul>
     <aside class="callout" style="margin-top:36px"><p class="callout-title">Teaching, not diagnosis</p><p>Course scans are for teaching and are not a medical check-up. If faculty notice something unexpected, they tell you privately and advise you to see your GP. We do not record it.</p></aside>
     ${volLogout}
